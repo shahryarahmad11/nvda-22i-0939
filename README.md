@@ -451,7 +451,7 @@ Probes:
 | Data versions | Tags `data-v1` (≤ 2016-12-30, 982 rows) and `data-v2` (1,259 rows) · `data/nvda.csv.dvc` · `dvc-remote/` |
 | Model manifest | `evidence/model_manifest.json` |
 | Drift calibration | `evidence/drift_backtest.txt` |
-| Agent traces and receipts | `evidence/agent_events.jsonl`, `prediction_receipts.jsonl`, `agent_receipts.jsonl`, `raw/` |
+| Agent traces and receipts | `evidence/mock_e2e/` (end-to-end replay rehearsal) and `evidence/compose_demo/` (deployed stack: drift, automatic retrain and promote, stale and mismatch handling). Each has `agent_events.jsonl`, `prediction_receipts.jsonl`, `agent_receipts.jsonl` and `raw/`. Live runs write to the `evidence` volume |
 | Screenshots (Slack, Grafana, MLflow, CI, k8s) | `evidence/screenshots/` |
 | AI interaction log | [`prompts.jsonl`](prompts.jsonl) |
 | Individual exercise | [`challenge.md`](challenge.md) |

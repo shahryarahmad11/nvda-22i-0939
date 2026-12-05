@@ -1,0 +1,144 @@
+{
+  "model_version": "nvda-v4",
+  "model_path": "/models/nvda-v4/model.joblib",
+  "model_sha256": "75e524942c0c78bc455820e46aa6a3e4e9ce5d411b78b7fd04114a2e1c11712d",
+  "family": "logreg",
+  "blend_w": 0.5,
+  "trained_through": "2017-12-04",
+  "data_sha256": "64270218dc4cac955fecfca3f9a69521a2b90e05be9a35a291ff2b0f69982caa",
+  "data_version": "history@2017-12-04",
+  "mlflow_run_id": null,
+  "validation_metrics": {
+    "brier": 0.24955514145728153,
+    "accuracy": 0.5425685425685426,
+    "balanced_accuracy": 0.4957131525206326,
+    "log_loss": 0.6924020999684535,
+    "coverage": 1.0,
+    "n": 693
+  },
+  "baseline_brier": 0.25129308962642294,
+  "gate": {
+    "passed": true,
+    "checks": {
+      "finite_probabilities": true,
+      "min_train_rows": true,
+      "beats_baseline": true,
+      "not_worse_than_incumbent": true
+    },
+    "criteria": {
+      "min_train_rows": 500,
+      "baseline_eps": 0.0,
+      "incumbent_eps": 0.002,
+      "min_incumbent_rows": 20
+    }
+  },
+  "history": [
+    {
+      "timestamp_utc": "2026-12-05T08:06:04Z",
+      "action": "PROMOTE",
+      "old_version": null,
+      "new_version": "nvda-v1",
+      "new_sha256": "5bd3625b874927573cdd3854715bc5e9ef0680e0d63b76b6460d525cf6c4ac9c",
+      "gate": {
+        "passed": true,
+        "checks": {
+          "finite_probabilities": true,
+          "min_train_rows": true,
+          "beats_baseline": true,
+          "not_worse_than_incumbent": true
+        },
+        "incumbent_comparison": "no incumbent",
+        "criteria": {
+          "min_train_rows": 500,
+          "baseline_eps": 0.0,
+          "incumbent_eps": 0.002,
+          "min_incumbent_rows": 20
+        },
+        "incumbent_cmp": null,
+        "mlflow_run_id": null
+      }
+    },
+    {
+      "timestamp_utc": "2026-12-05T08:45:00Z",
+      "action": "PROMOTE",
+      "old_version": "nvda-v1",
+      "new_version": "nvda-v2",
+      "new_sha256": "5fd8e00c1c361b24ac80cc72baf36385af3bca4b90aa21696833ddf6387325c9",
+      "gate": {
+        "passed": true,
+        "checks": {
+          "finite_probabilities": true,
+          "min_train_rows": true,
+          "beats_baseline": true,
+          "not_worse_than_incumbent": true
+        },
+        "incumbent_comparison": "no incumbent",
+        "criteria": {
+          "min_train_rows": 500,
+          "baseline_eps": 0.0,
+          "incumbent_eps": 0.002,
+          "min_incumbent_rows": 20
+        },
+        "incumbent_cmp": null,
+        "mlflow_run_id": null
+      }
+    },
+    {
+      "timestamp_utc": "2026-12-05T08:45:14Z",
+      "action": "PROMOTE",
+      "old_version": "nvda-v2",
+      "new_version": "nvda-v3",
+      "new_sha256": "5fd8e00c1c361b24ac80cc72baf36385af3bca4b90aa21696833ddf6387325c9",
+      "gate": {
+        "passed": true,
+        "checks": {
+          "finite_probabilities": true,
+          "min_train_rows": true,
+          "beats_baseline": true,
+          "not_worse_than_incumbent": true
+        },
+        "incumbent_comparison": "compared recorded OOF Brier (insufficient unseen rows)",
+        "criteria": {
+          "min_train_rows": 500,
+          "baseline_eps": 0.0,
+          "incumbent_eps": 0.002,
+          "min_incumbent_rows": 20
+        },
+        "incumbent_cmp": {
+          "n": 0
+        },
+        "mlflow_run_id": null
+      }
+    },
+    {
+      "timestamp_utc": "2026-12-05T08:49:55Z",
+      "action": "PROMOTE",
+      "old_version": "nvda-v3",
+      "new_version": "nvda-v4",
+      "new_sha256": "75e524942c0c78bc455820e46aa6a3e4e9ce5d411b78b7fd04114a2e1c11712d",
+      "gate": {
+        "passed": true,
+        "checks": {
+          "finite_probabilities": true,
+          "min_train_rows": true,
+          "beats_baseline": true,
+          "not_worse_than_incumbent": true
+        },
+        "incumbent_comparison": "compared recorded OOF Brier (insufficient unseen rows)",
+        "criteria": {
+          "min_train_rows": 500,
+          "baseline_eps": 0.0,
+          "incumbent_eps": 0.002,
+          "min_incumbent_rows": 20
+        },
+        "incumbent_cmp": {
+          "n": 9,
+          "candidate_brier": 0.28812593678898507,
+          "incumbent_brier": 0.28713290358277327,
+          "incumbent_version": "nvda-v3"
+        },
+        "mlflow_run_id": null
+      }
+    }
+  ]
+}
