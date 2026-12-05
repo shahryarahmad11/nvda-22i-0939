@@ -1,0 +1,38 @@
+groups:
+  - name: nvda-operational
+    rules:
+      - alert: NvdaDriftDetected
+        expr: nvda_drift_detected == 1
+        for: 0s
+        labels: { severity: warning }
+        annotations:
+          summary: "NVDA drift/bias alert active (retraining triggered)"
+          description: "Max feature PSI={{ with query \"nvda_drift_psi_max\" }}{{ . | first | value | printf \"%.3f\" }}{{ end }}; agent retrains automatically and gates the candidate."
+
+      - alert: NvdaDataQualityFailures
+        expr: increase(nvda_data_validation_failures_total[10m]) > 0
+        for: 0s
+        labels: { severity: warning }
+        annotations:
+          summary: "NVDA input bars failed validation"
+          description: "{{ $value | printf \"%.0f\" }} invalid bar(s) in the last 10m; affected events abstain with INVALID_DATA, no data is imputed."
+
+      - alert: NvdaSubmissionFailures
+        expr: increase(nvda_submission_failures_total[10m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "Prediction submission failures"
+          description: "Central API rejected or did not accept a prediction in the last 10m."
+
+      - alert: NvdaModelRetrainRejected
+        expr: increase(nvda_model_retrains_total{outcome=~"rejected|failed"}[30m]) > 0
+        labels: { severity: info }
+        annotations:
+          summary: "Retrained candidate rejected/failed; incumbent model still serving"
+
+      - alert: NvdaAppDown
+        expr: up{job="nvda-app"} == 0
+        for: 30s
+        labels: { severity: critical }
+        annotations:
+          summary: "NVDA app is not being scraped"

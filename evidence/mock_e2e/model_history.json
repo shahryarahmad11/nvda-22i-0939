@@ -1,0 +1,84 @@
+[
+  {
+    "timestamp_utc": "2026-12-05T07:36:04Z",
+    "action": "PROMOTE",
+    "old_version": null,
+    "new_version": "nvda-v1",
+    "new_sha256": "2bc11943557d431d80c7eb006cf0d16886c4e2266a7f8cbe9e87896647f05f13",
+    "gate": {
+      "passed": true,
+      "checks": {
+        "finite_probabilities": true,
+        "min_train_rows": true,
+        "beats_baseline": true,
+        "not_worse_than_incumbent": true
+      },
+      "incumbent_comparison": "no incumbent",
+      "criteria": {
+        "min_train_rows": 500,
+        "baseline_eps": 0.0,
+        "incumbent_eps": 0.002,
+        "min_incumbent_rows": 20
+      },
+      "incumbent_cmp": null,
+      "mlflow_run_id": "912f1418b67d40f1adf432414a3f9345"
+    }
+  },
+  {
+    "timestamp_utc": "2026-12-05T07:36:09Z",
+    "action": "PROMOTE",
+    "old_version": "nvda-v1",
+    "new_version": "nvda-v2",
+    "new_sha256": "c212d74ef20d8a85a745bf8790c92306f0d9192a9a9b2e5fe907813b49b7f380",
+    "gate": {
+      "passed": true,
+      "checks": {
+        "finite_probabilities": true,
+        "min_train_rows": true,
+        "beats_baseline": true,
+        "not_worse_than_incumbent": true
+      },
+      "incumbent_comparison": "compared recorded OOF Brier (insufficient unseen rows)",
+      "criteria": {
+        "min_train_rows": 500,
+        "baseline_eps": 0.0,
+        "incumbent_eps": 0.002,
+        "min_incumbent_rows": 20
+      },
+      "incumbent_cmp": {
+        "n": 0
+      },
+      "mlflow_run_id": "ca381259873f485fad99da2bfb376f1a"
+    }
+  },
+  {
+    "timestamp_utc": "2026-12-05T07:36:37Z",
+    "action": "PROMOTE",
+    "old_version": "nvda-v2",
+    "new_version": "nvda-v3",
+    "new_sha256": "61257d6e335aa14b6de697e97367c14ff85279d98115315e16e4dc0338dc0cba",
+    "gate": {
+      "passed": true,
+      "checks": {
+        "finite_probabilities": true,
+        "min_train_rows": true,
+        "beats_baseline": true,
+        "not_worse_than_incumbent": true
+      },
+      "incumbent_comparison": "compared recorded OOF Brier (insufficient unseen rows)",
+      "criteria": {
+        "min_train_rows": 500,
+        "baseline_eps": 0.0,
+        "incumbent_eps": 0.002,
+        "min_incumbent_rows": 20
+      },
+      "incumbent_cmp": {
+        "n": 14,
+        "candidate_brier": 0.2682986492166756,
+        "incumbent_brier": 0.2695390286211855,
+        "incumbent_version": "nvda-v2"
+      },
+      "mlflow_run_id": "8685b47b8c964a1494e77416d8cb51d3"
+    }
+  }
+]

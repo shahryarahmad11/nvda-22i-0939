@@ -1,0 +1,111 @@
+name: nvda-22i-0939
+
+x-app-env: &app-env
+  ROLL_NO: ${ROLL_NO:?set ROLL_NO in .env}
+  DATA_MODE: ${DATA_MODE:-offline}
+  DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
+  MARKET_API_URL: ${MARKET_API_URL:-}
+  MARKET_API_TOKEN: ${MARKET_API_TOKEN:-}
+  SESSION_ID: ${SESSION_ID:-}
+  POLL_SECONDS: ${POLL_SECONDS:-5}
+  BARS_LIMIT: ${BARS_LIMIT:-750}
+  EVIDENCE_PATH: ${EVIDENCE_PATH:-/evidence}
+  STATE_PATH: /state
+  MODELS_PATH: /models
+  MLFLOW_TRACKING_URI: ${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+  MLFLOW_HTTP_REQUEST_MAX_RETRIES: "2"
+  MLFLOW_HTTP_REQUEST_TIMEOUT: "10"
+  AGENT_ENABLED: ${AGENT_ENABLED:-true}
+
+services:
+  app:
+    build:
+      context: .
+      target: app
+      args: { GIT_SHA: "${GIT_SHA:-local}" }
+    image: ghcr.io/shahryarahmad11/nvda-22i-0939:local
+    environment: *app-env
+    ports: ["8000:8000"]
+    volumes:
+      - ./data:/data:ro
+      - evidence:/evidence
+      - state:/state
+      - models:/models
+    restart: unless-stopped
+
+  mlflow:
+    build: { context: ., target: mlflow }
+    image: nvda-22i-0939-mlflow:local
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --artifacts-destination /mlflow/artifacts --serve-artifacts
+    ports: ["5000:5000"]
+    volumes: [mlflow:/mlflow]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v2.54.1
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.path=/prometheus",
+              "--storage.tsdb.retention.time=30d"]
+    volumes:
+      - ./monitoring/prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    ports: ["9090:9090"]
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    # The webhook comes from .env at start; the rendered file lives only inside the container.
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - >-
+        sed "s|__SLACK_WEBHOOK_URL__|$${SLACK_WEBHOOK_URL}|" /config/alertmanager.yml > /tmp/am.yml &&
+        exec /bin/alertmanager --config.file=/tmp/am.yml --storage.path=/alertmanager
+    environment:
+      SLACK_WEBHOOK_URL: ${SLACK_WEBHOOK_URL:-http://127.0.0.1:9/disabled}
+    volumes:
+      - ./monitoring/alertmanager:/config:ro
+      - alertmanager:/alertmanager
+    ports: ["9093:9093"]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.2.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+  # Development only (profile "dev"): our implementation of the instructor contract.
+  mock-market:
+    profiles: ["dev"]
+    build: { context: ., target: mock }
+    image: nvda-22i-0939-mock:local
+    environment:
+      MOCK_CSV: /data/nvda.csv
+      MOCK_TOKEN: ${MARKET_API_TOKEN:-dev-token}
+      MOCK_SESSION_ID: ${SESSION_ID:-demo-01}
+      MOCK_WARMUP: ${MOCK_WARMUP:-1200}
+      MOCK_EVENTS: ${MOCK_EVENTS:-40}
+      MOCK_SCENARIO: ${MOCK_SCENARIO:-}
+      MOCK_EVENT_SECONDS: ${MOCK_EVENT_SECONDS:-90}
+      AUTO_ADVANCE_SECONDS: ${AUTO_ADVANCE_SECONDS:-0}
+    volumes: ["./data:/data:ro"]
+    ports: ["9000:9000"]
+
+volumes:
+  evidence:
+  state:
+  models:
+  mlflow:
+  prometheus:
+  alertmanager:
+  grafana:

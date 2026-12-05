@@ -1,0 +1,21 @@
+# __SLACK_WEBHOOK_URL__ is replaced at container start from the SLACK_WEBHOOK_URL
+# environment variable (.env, never committed). No secret is stored here.
+route:
+  receiver: slack
+  group_by: [alertname]
+  group_wait: 10s
+  group_interval: 1m
+  repeat_interval: 2h
+
+receivers:
+  - name: slack
+    slack_configs:
+      - api_url: "__SLACK_WEBHOOK_URL__"
+        channel: "#nvda-alerts"
+        send_resolved: true
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (nvda-22i-0939)'
+        text: >-
+          {{ range .Alerts }}*{{ .Annotations.summary }}*
+          {{ .Annotations.description }}
+          severity={{ .Labels.severity }} started={{ .StartsAt }}
+          {{ end }}

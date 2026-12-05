@@ -1,0 +1,12 @@
+{
+  "phase": "FINISHED",
+  "n_event": 31,
+  "accepted_predictions": 30,
+  "accepted_evidence": 165,
+  "scenarios": [
+    "flaky",
+    "malformed",
+    "mismatch",
+    "vol_shift"
+  ]
+}

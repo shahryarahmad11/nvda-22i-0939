@@ -1,0 +1,47 @@
+{
+  "scenario": "vol_shift,malformed,flaky,mismatch",
+  "events": 30,
+  "actions": {
+    "TRAIN:COMPLETED": 3,
+    "QUALITY_CHECK:PASS": 3,
+    "PROMOTE:SERVING": 3,
+    "FETCH:OK": 30,
+    "VALIDATE:PASS": 29,
+    "DRIFT_CHECK:DETECTED": 25,
+    "PREDICT:OK": 29,
+    "SUBMIT:ACCEPTED": 30,
+    "RETRAIN_REQUESTED:STARTED": 2,
+    "TRAIN:STARTED": 2,
+    "FETCH:EVENT_MISMATCH": 1,
+    "VALIDATE:FAIL": 1,
+    "ABSTAIN:INVALID_DATA": 1,
+    "DRIFT_CHECK:NONE": 5,
+    "DRIFT_CHECK:FINAL_SETTLEMENT": 1
+  },
+  "mock": {
+    "phase": "FINISHED",
+    "n_event": 31,
+    "accepted_predictions": 30,
+    "accepted_evidence": 165,
+    "scenarios": [
+      "flaky",
+      "malformed",
+      "mismatch",
+      "vol_shift"
+    ]
+  },
+  "registry": [
+    [
+      "PROMOTE",
+      "nvda-v1"
+    ],
+    [
+      "PROMOTE",
+      "nvda-v2"
+    ],
+    [
+      "PROMOTE",
+      "nvda-v3"
+    ]
+  ]
+}

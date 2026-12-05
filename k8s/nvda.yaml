@@ -1,0 +1,156 @@
+# NVDA service on Kubernetes (minikube).
+# - nvda-agent: exactly ONE replica runs the autonomous agent (Recreate strategy),
+#   so scaling can never create duplicate submissions.
+# - nvda-api: stateless serving replicas (AGENT_ENABLED=false) that read the
+#   promoted model from the shared volume; this is the deployment that scales.
+# Secrets are created out-of-band from .env (see README), never committed.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nvda
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nvda-config
+  namespace: nvda
+data:
+  ROLL_NO: "22I-0939"
+  DATA_MODE: "offline"
+  DATASET_PATH: /data/nvda.csv
+  POLL_SECONDS: "5"
+  BARS_LIMIT: "750"
+  EVIDENCE_PATH: /var/nvda/evidence
+  STATE_PATH: /var/nvda/state
+  MODELS_PATH: /var/nvda/models
+  MLFLOW_TRACKING_URI: file:/var/nvda/mlruns
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: nvda-data
+  namespace: nvda
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-agent
+  namespace: nvda
+  labels: { app: nvda, role: agent }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app: nvda, role: agent }
+  template:
+    metadata:
+      labels: { app: nvda, role: agent }
+    spec:
+      securityContext: { fsGroup: 10001 }
+      containers:
+        - name: app
+          image: ghcr.io/shahryarahmad11/nvda-22i-0939:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: nvda-config }
+            - secretRef: { name: nvda-secrets, optional: true }
+          env:
+            - { name: AGENT_ENABLED, value: "true" }
+          ports: [{ containerPort: 8000 }]
+          volumeMounts:
+            - { name: data, mountPath: /var/nvda }
+            - { name: csv, mountPath: /data, readOnly: true }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 20
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 200m, memory: 512Mi }
+            limits: { cpu: "1", memory: 1536Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: nvda-data }
+        - name: csv
+          configMap: { name: nvda-csv }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nvda-api
+  namespace: nvda
+  labels: { app: nvda, role: api }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: nvda, role: api }
+  template:
+    metadata:
+      labels: { app: nvda, role: api }
+    spec:
+      securityContext: { fsGroup: 10001 }
+      containers:
+        - name: app
+          image: ghcr.io/shahryarahmad11/nvda-22i-0939:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef: { name: nvda-config }
+          env:
+            - { name: AGENT_ENABLED, value: "false" }
+            - { name: DATA_MODE, value: "offline" }
+            # replica-local scratch; only the promoted model is shared
+            - { name: STATE_PATH, value: /tmp/nvda/state }
+            - { name: EVIDENCE_PATH, value: /tmp/nvda/evidence }
+          ports: [{ containerPort: 8000 }]
+          volumeMounts:
+            - { name: data, mountPath: /var/nvda }
+            - { name: scratch, mountPath: /tmp/nvda }
+          readinessProbe:
+            httpGet: { path: /ready, port: 8000 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /health, port: 8000 }
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 384Mi }
+            limits: { cpu: 500m, memory: 1Gi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: nvda-data }
+        - name: scratch
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nvda-api
+  namespace: nvda
+spec:
+  type: NodePort
+  selector: { app: nvda }
+  ports:
+    - { port: 8000, targetPort: 8000, nodePort: 30800 }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: nvda-api
+  namespace: nvda
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: nvda-api }
+  minReplicas: 1
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
