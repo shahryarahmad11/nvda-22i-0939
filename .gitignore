@@ -34,3 +34,6 @@ Thumbs.db
 /data/*.csv
 !/data/.gitkeep
 kubeconfig*
+
+# Local working notes (not deliverables)
+evidence/screenshots/README.md

@@ -135,30 +135,36 @@ Code layout: `src/nvda/` contains `data`, `features`, `train`, `registry`,
   - Show scaling with `kubectl scale` or an HPA. Only one replica runs the
     agent (leader flag), so scaling never causes duplicate submissions.
 
-## 7. Time budget (150 minutes)
+## 7. Milestones (in delivery order)
 
-| Min | Milestone |
-|---|---|
-| 0–10 | PLAN.md, .gitignore, .env.example, project skeleton |
-| 10–30 | Data loading and validation, features and labels, DVC v1/v2, leakage and validation tests |
-| 30–50 | Walk-forward training, MLflow, registry and manifest, promotion gate and fallback, `make train` |
-| 50–80 | Agent, replay client, SQLite store, evidence queue, mock server, drift and retraining |
-| 80–92 | FastAPI endpoints and metrics |
-| 92–108 | Compose stack, Prometheus rules, Alertmanager to Slack, Grafana |
-| 108–118 | GitHub Actions: tests, build, GHCR |
-| 118–132 | Kubernetes: manifests, probes, scaling demo |
-| 132–150 | End-to-end check against the mock (promote and reject paths), README, DECISIONS, challenge.md, submission.json, prompts.jsonl, final push |
+1. Plan, repository hygiene (`.gitignore`, `.env.example`), project skeleton.
+2. Data ingestion and validation, leakage-safe features and labels, DVC snapshots v1/v2, data and leakage tests.
+3. Walk-forward training, MLflow tracking, versioned registry and manifest, promotion gate and fallback, `make train`.
+4. Agent, replay client, durable store, evidence queue, contract mock, drift detection and automatic retraining.
+5. FastAPI endpoints and Prometheus metrics.
+6. Compose stack: Prometheus rules, Alertmanager to Slack, Grafana dashboard.
+7. GitHub Actions: tests, image build, GHCR publish.
+8. Kubernetes (minikube): manifests, probes, scaling.
+9. End-to-end verification against the mock (promote and reject paths), documentation, `submission.json`.
 
-If we fall behind, the order of priority is:
+If time runs short, the order of priority is:
 1. correct autonomous submissions;
 2. Compose;
 3. tests and CI;
 4. Kubernetes;
-5. Grafana polish.
+5. dashboard polish.
 
 The individualized exercise is handled whenever it is issued and written up in
 `challenge.md`.
 
 ## 8. Plan evolution
 
-- *(entries appended as the plan changes)*
+- **Kubernetes moved into scope.** The bonus deployment targets minikube, the
+  cluster the brief names.
+- **Drift window and thresholds revised after a historical backtest.**
+  - The current window is now the latest 20 visible sessions instead of 60
+    post-cutoff sessions, so short replays are still evaluated.
+  - PSI uses sample-size-aware bins and a sample-size-aware alert threshold.
+  - The domain-classifier alert moved to AUC > 0.85.
+  - A slow volume feature was added for drift monitoring only.
+  - Rationale and measured alert and detection rates are in DECISIONS.md.
