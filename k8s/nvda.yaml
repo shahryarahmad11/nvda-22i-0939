@@ -65,14 +65,20 @@ spec:
           volumeMounts:
             - { name: data, mountPath: /var/nvda }
             - { name: csv, mountPath: /data, readOnly: true }
+          startupProbe:            # slow import/boot on a loaded node must not trip liveness
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet: { path: /ready, port: 8000 }
-            initialDelaySeconds: 10
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: { path: /health, port: 8000 }
-            initialDelaySeconds: 20
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests: { cpu: 200m, memory: 512Mi }
             limits: { cpu: "1", memory: 1536Mi }
@@ -113,13 +119,20 @@ spec:
           volumeMounts:
             - { name: data, mountPath: /var/nvda }
             - { name: scratch, mountPath: /tmp/nvda }
+          startupProbe:            # slow import/boot on a loaded node must not trip liveness
+            httpGet: { path: /health, port: 8000 }
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 36
           readinessProbe:
             httpGet: { path: /ready, port: 8000 }
             periodSeconds: 5
+            timeoutSeconds: 5
           livenessProbe:
             httpGet: { path: /health, port: 8000 }
-            initialDelaySeconds: 15
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
           resources:
             requests: { cpu: 100m, memory: 384Mi }
             limits: { cpu: 500m, memory: 1Gi }

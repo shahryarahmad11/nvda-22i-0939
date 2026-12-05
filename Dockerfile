@@ -28,7 +28,8 @@ CMD ["uvicorn", "nvda.api:app", "--host", "0.0.0.0", "--port", "8000"]
 
 FROM app AS mlflow
 USER root
-RUN --mount=type=cache,target=/root/.cache/pip pip install "mlflow>=2.16,<3"
+# sqlalchemy 2.1 removed FallbackAsyncAdaptedQueuePool, which mlflow 2.x imports
+RUN --mount=type=cache,target=/root/.cache/pip pip install "mlflow>=2.16,<3" "sqlalchemy<2.1"
 EXPOSE 5000
 HEALTHCHECK NONE
 CMD ["mlflow", "server", "--host", "0.0.0.0", "--port", "5000"]
@@ -38,3 +39,14 @@ COPY --chown=app mock_market ./mock_market
 ENV PYTHONPATH=/app/src:/app
 HEALTHCHECK NONE
 CMD ["uvicorn", "mock_market.server:app", "--host", "0.0.0.0", "--port", "9000"]
+
+# Render (hosted demo). Last stage, so a plain `docker build` (what Render runs) produces it.
+# Render has no volume for the CSV, so the DVC-tracked snapshot (data-v2, md5 below) is copied
+# from the committed DVC remote and verified. The state is ephemeral: Render's free disk
+# resets on redeploy, so the agent retrains at boot (seconds). The graded deployment is Compose.
+FROM app AS render
+ARG DATA_MD5=42b763422347afac23e5491c4f9b03a7
+COPY --chown=app dvc-remote/files/md5/42/b763422347afac23e5491c4f9b03a7 /data/nvda.csv
+RUN echo "${DATA_MD5}  /data/nvda.csv" | md5sum -c -
+ENV DATASET_PATH=/data/nvda.csv DATA_MODE=offline MLFLOW_TRACKING_URI=file:/tmp/mlruns
+CMD ["sh", "-c", "exec uvicorn nvda.api:app --host 0.0.0.0 --port ${PORT:-8000}"]

@@ -17,29 +17,45 @@
 ![Grafana](https://img.shields.io/badge/Grafana-dashboard-F46800?logo=grafana&logoColor=white)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-kind-326CE5?logo=kubernetes&logoColor=white)
 
-[Quick start](#-quick-start) · [Architecture](#-architecture) · [ML design](#-ml-design) · [Drift & retraining](#-drift-bias--automatic-retraining) · [API](#-api) · [Monitoring](#-monitoring--alerting) · [Testing](#-testing) · [Evidence](#-evidence-map) · [Limitations](#%EF%B8%8F-limitations)
+[Access](#access-for-the-evaluator) · [Start](#start) · [Test](#test) · [Train](#train) · [Architecture](#architecture) · [ML design](#ml-design) · [Drift](#drift-bias--automatic-retraining) · [API](#api) · [Monitoring](#monitoring--alerting) · [Kubernetes](#kubernetes-bonus) · [Evidence](#evidence-map) · [Limitations](#limitations)
 
 </div>
 
 ---
 
-## ✨ What it does
+## Access for the evaluator
+
+| What | Where |
+|---|---|
+| Repository | https://github.com/shahryarahmad11/nvda-22i-0939 |
+| CI runs | https://github.com/shahryarahmad11/nvda-22i-0939/actions |
+| Container image (GHCR) | `ghcr.io/shahryarahmad11/nvda-22i-0939`, tagged `latest` and with the commit SHA ([packages](https://github.com/shahryarahmad11?tab=packages&repo_name=nvda-22i-0939)) |
+| Slack alerts | Workspace `nvda-22i-0939`, channel `#nvda-alerts` (the instructor has been added to the workspace) |
+| **Deployment (Docker Compose on the student machine)** | App and dashboard http://localhost:8000 (the **Connect to market server** window: paste the market URL) · MLflow http://localhost:5000 · Prometheus http://localhost:9090 · Alertmanager http://localhost:9093 · Grafana http://localhost:3000 |
+| Kubernetes (kind, bonus) | http://localhost:30800 (NodePort) |
+| Submission metadata | [`submission.json`](submission.json) |
+
+The deployment is Docker Compose, as the brief specifies. In replay mode the agent only makes outbound HTTPS calls to the market server, so no inbound access to the laptop is required.
+
+---
+
+## What it does
 
 > At the close of each session *t*, the service estimates
 > **P(close[t+1] > close[t] | data up to t)** and submits a probability, not a price, to the instructor's API before the deadline. No one needs to run a notebook.
 
-| | Capability | How |
-|---|---|---|
-| 🔄 | **Runs unattended** | It polls the market API, checks each event's identity, decides, submits, and stores receipts that survive restarts |
-| 🛡️ | **Rejects bad data** | It checks the contract rules and screens for duplicate dates and unit changes. It never imputes, and it abstains with `INVALID_DATA` when the latest bar is unsafe |
-| 🧠 | **Measured skill** | Walk-forward Brier score is **0.2486 against 0.2507** for the scoring baseline, measured on future data only (737 days) |
-| 📉 | **Detects drift** | PSI and KS per feature, a domain classifier, label-shift and performance-shift tests, all calibrated on 5 years of history |
-| ♻️ | **Retrains itself** | A new alert starts retraining, then the quality gate decides to **promote** or **reject**. Rollback and fallback are built in |
-| 📊 | **Observable** | Prometheus metrics, a 14-panel Grafana dashboard, and Alertmanager sending to **Slack** |
+| Capability | How |
+|---|---|
+| **Runs unattended** | It polls the market API, checks each event's identity, decides, submits, and stores receipts that survive restarts |
+| **Rejects bad data** | It checks the contract rules and screens for duplicate dates and unit changes. It never imputes, and it abstains with `INVALID_DATA` when the latest bar is unsafe |
+| **Measured skill** | Walk-forward Brier score is **0.2486 against 0.2507** for the scoring baseline, measured on future data only (737 days) |
+| **Detects drift** | PSI and KS per feature, a domain classifier, label-shift and performance-shift tests, all calibrated on 5 years of history |
+| **Retrains itself** | A new alert starts retraining, then the quality gate decides to **promote** or **reject**. Rollback and fallback are built in |
+| **Observable** | Prometheus metrics, a 14-panel Grafana dashboard, and Alertmanager sending to **Slack** |
 
 ---
 
-## 🚀 Quick start
+## Start
 
 ```bash
 git clone https://github.com/shahryarahmad11/nvda-22i-0939.git && cd nvda-22i-0939
@@ -50,14 +66,14 @@ docker compose up --build -d    # app + mlflow + prometheus + alertmanager + gra
 
 | Service | URL |
 |---|---|
-| 🟢 Student API | http://localhost:8000/health · `/ready` · `/agent/status` · `/prediction/latest` · `/metrics` |
-| 🧪 MLflow | http://localhost:5000 |
-| 🔥 Prometheus | http://localhost:9090 (targets and alerts) |
-| 🚨 Alertmanager | http://localhost:9093 |
-| 📊 Grafana | http://localhost:3000, dashboard **NVDA → Operations** |
+| Student API | http://localhost:8000/health · `/ready` · `/agent/status` · `/prediction/latest` · `/metrics` |
+| MLflow | http://localhost:5000 |
+| Prometheus | http://localhost:9090 (targets and alerts) |
+| Alertmanager | http://localhost:9093 |
+| Grafana | http://localhost:3000, dashboard **NVDA → Operations** |
 
 <details>
-<summary><b>🔁 Switch to replay mode (live session)</b></summary>
+<summary><b>Switch to replay mode (live session)</b></summary>
 
 Changing configuration is enough; no code changes are needed. Put the instructor-supplied values in `.env`:
 
@@ -77,7 +93,7 @@ The listener starts automatically. If replay mode is missing any credential, sta
 </details>
 
 <details>
-<summary><b>🧪 Rehearse the replay locally against the contract mock</b></summary>
+<summary><b>Rehearse the replay locally against the contract mock</b></summary>
 
 `mock_market/` is our own implementation of the v1/v2 contract. It's for development only and isn't used in graded replay.
 
@@ -95,11 +111,11 @@ MOCK_SCENARIO=vol_shift,malformed,flaky AUTO_ADVANCE_SECONDS=20 docker compose -
 </details>
 
 <details>
-<summary><b>🛠️ Local development without Docker</b></summary>
+<summary><b>Local development without Docker</b></summary>
 
 ```bash
 uv venv --python 3.11 .venv && uv pip install -p .venv -r requirements-dev.txt
-make test                 # 64 tests
+make test                 # 76 tests
 make train                # walk-forward → MLflow → gate → promote/reject
 make train-reject         # shows the rejection path: incumbent keeps serving
 .venv/bin/python scripts/drift_backtest.py   # historical drift calibration
@@ -108,23 +124,56 @@ make train-reject         # shows the rejection path: incumbent keeps serving
 
 ---
 
-## 🏗️ Architecture
+## Test
+
+```bash
+make test      # 76 tests
+```
+
+| Required area | Test file |
+|---|---|
+| Data quality | `tests/test_data_validation.py`: contract rules, duplicates, unit change, canonical hash, authoritative merge |
+| Date/label leakage | `tests/test_leakage.py` |
+| Prediction contract | `tests/test_agent.py::test_full_event_contract_and_idempotence` |
+| Duplicates / idempotence | Restart safety, identical resend, `409` on a conflicting payload |
+| Promotion / fallback | `tests/test_promotion.py`: promote, reject keeps incumbent, rollback, tamper detection |
+| Drift | `tests/test_drift.py`: the lecture's PSI example, injected shifts, correlation flip, label and performance shift |
+
+---
+
+## Train
+
+```bash
+make train                              # host: walk-forward eval -> MLflow run -> quality gate -> promote
+make train-reject                       # demo of the rejection path: the incumbent keeps serving
+docker compose exec app make train      # same thing inside the deployment (uses the visible data)
+```
+
+Every run is logged to MLflow (experiment `nvda-direction`) with:
+- parameters, metrics and the data hash/DVC version;
+- the model artifact and the gate decision.
+
+The promoted model is written to `evidence/model_manifest.json`. In replay mode, retraining is started automatically by drift alerts, so nobody has to run `make train`.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-    subgraph Instructor["🏫 Instructor API (replay only)"]
+    subgraph Instructor["Instructor API (replay only)"]
         S["GET /v1/session"]
         B["GET /v1/bars"]
         P["POST /v1/predictions"]
         E["POST /v1/agent-events"]
     end
 
-    subgraph App["🐳 app container"]
-        AG["🤖 Agent loop<br/>(poll → decide → submit)"]
-        UP["📤 Evidence uploader<br/>(durable queue)"]
-        API["⚡ FastAPI :8000"]
-        ST[("🗄️ SQLite state<br/>payloads + receipts")]
-        REG[("📦 Model registry<br/>nvda-vN + current.json")]
+    subgraph App["app container"]
+        AG["Agent loop<br/>(poll → decide → submit)"]
+        UP["Evidence uploader<br/>(durable queue)"]
+        API["FastAPI :8000"]
+        ST[("SQLite state<br/>payloads + receipts")]
+        REG[("Model registry<br/>nvda-vN + current.json")]
     end
 
     S & B --> AG
@@ -134,15 +183,15 @@ flowchart LR
     AG --> UP --> E
     API --> AG
 
-    AG -.->|runs, params, artifacts| ML["🧪 MLflow"]
-    PR["🔥 Prometheus"] -->|scrape /metrics| API
-    PR --> AM["🚨 Alertmanager"] --> SL["💬 Slack #nvda-alerts"]
-    PR --> GF["📊 Grafana"]
+    AG -.->|runs, params, artifacts| ML["MLflow"]
+    PR["Prometheus"] -->|scrape /metrics| API
+    PR --> AM["Alertmanager"] --> SL["Slack #nvda-alerts"]
+    PR --> GF["Grafana"]
 ```
 
 Persistent named volumes hold **evidence** (raw snapshots, traces, receipts), **state**, **models**, **mlflow**, **prometheus**, **alertmanager** and **grafana**, so `docker compose down` deletes nothing.
 
-### 🤖 The agent's decision cycle
+### The agent's decision cycle
 
 ```mermaid
 stateDiagram-v2
@@ -170,16 +219,16 @@ Every action is written to `evidence/agent_events.jsonl` with its measured value
 
 ---
 
-## 🧠 ML design
+## ML design
 
 <table>
 <tr><td width="50%" valign="top">
 
-**🏷️ Label**
+**Label**
 
 `y[t] = 1` if `close[t+1] > close[t]`, otherwise `0`. A tie counts as DOWN, and the last row has no label.
 
-**🧮 Features (trailing windows only)**
+**Features (trailing windows only)**
 - log returns over 1, 2, 5, 10 and 20 days
 - realised volatility over 5 and 20 days
 - the day's range and candle body, relative to the close
@@ -188,11 +237,11 @@ Every action is written to `evidence/agent_events.jsonl` with its measured value
 
 </td><td width="50%" valign="top">
 
-**📏 Evaluation**
+**Evaluation**
 
 Expanding **walk-forward**: the first fold trains on 500 rows, each later fold tests the next 60, with a 1-row gap. That gives 13 folds and 737 out-of-fold days.
 
-**🏁 Candidates**
+**Candidates**
 
 The instructor's 60-label baseline, logistic regression, and gradient boosting. Each is **blended with the baseline**, and the blend weight is chosen by out-of-fold Brier score.
 
@@ -205,7 +254,7 @@ The instructor's 60-label baseline, logistic regression, and gradient boosting. 
 | **LogReg, w = 0.5 (served)** | **0.2486** | 0.547 | 0.497 | 0.6905 |
 
 <details>
-<summary><b>🔒 How leakage is prevented (and tested)</b></summary>
+<summary><b>How leakage is prevented (and tested)</b></summary>
 
 - Features at *t* are identical whether computed on `bars[:t+1]` or on the full series.
 - Multiplying every future price by 3 leaves all past features unchanged.
@@ -215,31 +264,31 @@ The instructor's 60-label baseline, logistic regression, and gradient boosting. 
 See `tests/test_leakage.py`.
 </details>
 
-### 🚦 Promotion gate (fixed in code)
+### Promotion gate (fixed in code)
 
 | Check | Rule |
 |---|---|
-| ✅ Valid output | Every probability is finite and within [0, 1] |
-| ✅ Enough data | At least 500 training rows |
-| ✅ Beats baseline | Out-of-fold Brier ≤ the baseline's |
-| ✅ Not worse than incumbent | ≤ incumbent Brier + 0.002, measured on rows the incumbent **never saw** |
+| Valid output | Every probability is finite and within [0, 1] |
+| Enough data | At least 500 training rows |
+| Beats baseline | Out-of-fold Brier ≤ the baseline's |
+| Not worse than incumbent | ≤ incumbent Brier + 0.002, measured on rows the incumbent **never saw** |
 
 A failing candidate is stored as `REJECTED` and **never serves**. The current-model pointer is replaced atomically, and each model's SHA-256 is checked on load. A corrupt model triggers automatic **rollback**.
 
 ---
 
-## 📉 Drift, bias & automatic retraining
+## Drift, bias & automatic retraining
 
 The design follows the course monitoring cycle: **data quality first**, then reference vs current, statistical test, drift score, alert policy.
 
 | Drift type | Detector | Triggers retrain? |
 |---|---|:---:|
-| Data drift P(X) | PSI (sample-size-aware threshold) **and** KS, p < 0.05/4 | ✅ |
-| Multivariate | Domain classifier, ROC-AUC > 0.85 | ✅ |
-| Label shift P(Y) | Chi-square on matured labels (at least 30) | ✅ |
-| Performance shift | Rolling Brier > reference + 0.02 (at least 20 outcomes) | ✅ |
-| Prediction shift P(Ŷ) | PSI of served probabilities | 👁️ monitor only |
-| Malformed data | Validation, **not** drift | ❌ → `INVALID_DATA` |
+| Data drift P(X) | PSI (sample-size-aware threshold) **and** KS, p < 0.05/4 | |
+| Multivariate | Domain classifier, ROC-AUC > 0.85 | |
+| Label shift P(Y) | Chi-square on matured labels (at least 30) | |
+| Performance shift | Rolling Brier > reference + 0.02 (at least 20 outcomes) | |
+| Prediction shift P(Ŷ) | PSI of served probabilities | monitor only |
+| Malformed data | Validation, **not** drift | → `INVALID_DATA` |
 
 > **Calibrated on history, not guessed.** `scripts/drift_backtest.py` replays the detector over 2015–2018.
 >
@@ -258,7 +307,7 @@ How retraining is triggered:
 
 ---
 
-## ⚡ API
+## API
 
 | Endpoint | Returns |
 |---|---|
@@ -271,7 +320,16 @@ How retraining is triggered:
 | `POST /connect` | Switch the running agent to replay against a market server (probed first) |
 | `GET /ui/recent` | Recent decisions and receipts for the dashboard |
 
-### 🔌 Connect from the browser
+### Hosting
+
+The brief specifies Docker Compose deployment. Hosted platforms were considered but not used (see DECISIONS §7).
+
+The Dockerfile's default stage (`render`) is still ready for any container host:
+- it bakes in the md5-verified DVC snapshot;
+- it binds to `$PORT`;
+- it boots in offline mode.
+
+### Connect from the browser
 
 Open `http://<host>:8000/`, click **Connect to market server**, and enter:
 - the market API base URL, without `/v1`;
@@ -302,7 +360,7 @@ Then open `http://<windows-lan-ip>:8000/`. The market URL you enter must be reac
 </details>
 
 <details>
-<summary><b>📨 Example submission envelope</b></summary>
+<summary><b>Example submission envelope</b></summary>
 
 ```json
 {
@@ -322,7 +380,7 @@ The envelope is **saved before it's sent**, and retries resend the identical byt
 </details>
 
 <details>
-<summary><b>🧾 Agent state values</b></summary>
+<summary><b>Agent state values</b></summary>
 
 | `state` | Meaning |
 |---|---|
@@ -337,7 +395,7 @@ The envelope is **saved before it's sent**, and retries resend the identical byt
 
 ---
 
-## 📊 Monitoring & alerting
+## Monitoring & alerting
 
 | Metric | Type |
 |---|---|
@@ -349,7 +407,7 @@ The envelope is **saved before it's sent**, and retries resend the identical byt
 | `nvda_submission_failures_total` | counter |
 | Extras | `nvda_drift_psi_max`, `nvda_drift_domain_auc`, `nvda_rolling_brier`, `nvda_model_info{version}`, `nvda_evidence_pending` |
 
-**🚨 Alert rules**, routed to **Slack `#nvda-alerts`**:
+**Alert rules**, routed to **Slack `#nvda-alerts`**:
 - `NvdaDriftDetected`
 - `NvdaDataQualityFailures`
 - `NvdaSubmissionFailures`
@@ -363,24 +421,28 @@ The webhook lives only in `.env` and is injected into Alertmanager's config insi
 
 ---
 
-## 🧪 Testing
+## Kubernetes (bonus)
 
 ```bash
-make test      # 64 tests
+kind create cluster --config k8s/kind-config.yaml
+kind load docker-image ghcr.io/shahryarahmad11/nvda-22i-0939:local --name nvda
+kubectl apply -f k8s/nvda.yaml
+kubectl -n nvda create configmap nvda-csv --from-file=nvda.csv=data/nvda.csv
+kubectl -n nvda scale deploy/nvda-api --replicas=3 && kubectl -n nvda get pods,svc,hpa
 ```
 
-| Required area | Test file |
-|---|---|
-| Data quality | `tests/test_data_validation.py`: contract rules, duplicates, unit change, canonical hash, authoritative merge |
-| Date/label leakage | `tests/test_leakage.py` |
-| Prediction contract | `tests/test_agent.py::test_full_event_contract_and_idempotence` |
-| Duplicates / idempotence | Restart safety, identical resend, `409` on a conflicting payload |
-| Promotion / fallback | `tests/test_promotion.py`: promote, reject keeps incumbent, rollback, tamper detection |
-| Drift | `tests/test_drift.py`: the lecture's PSI example, injected shifts, correlation flip, label and performance shift |
+The cluster runs two deployments:
+- **`nvda-agent`:** exactly one replica (Recreate strategy), so scaling can never cause duplicate submissions.
+- **`nvda-api`:** stateless serving replicas that scale through an HPA (1–4 replicas), behind the NodePort service on 30800.
+
+Probes:
+- a startup probe, for slow boots on a loaded node;
+- readiness on `/ready`;
+- liveness on `/health`.
 
 ---
 
-## 🗂️ Evidence map
+## Evidence map
 
 | What | Where |
 |---|---|
@@ -394,25 +456,29 @@ make test      # 64 tests
 | AI interaction log | [`prompts.jsonl`](prompts.jsonl) |
 | Individual exercise | [`challenge.md`](challenge.md) |
 
-<details>
-<summary><b>📁 Repository layout</b></summary>
+### Repository layout (required files from the brief)
 
 ```
-├── src/nvda/          data · features · model · train · registry · drift · agent · client · store · api · metrics · config
-├── tests/             64 tests (data, leakage, drift, promotion, agent/contract)
-├── mock_market/       contract mock with scenarios (dev only)
-├── scripts/           prepare_data.py (DVC snapshots) · drift_backtest.py
-├── monitoring/        prometheus/ · alertmanager/ · grafana/
-├── k8s/               kind cluster config + manifests (agent + scalable api + HPA)
-├── .github/workflows/ CI: tests → image build → GHCR
-├── compose.yaml · Dockerfile · Makefile · .env.example
-└── PLAN.md · DECISIONS.md · prompts.jsonl · evidence/
+README.md                 start, test, train, architecture, limitations
+PLAN.md                   initial plan (first commit) and its evolution
+DECISIONS.md              alternatives, risks, debugging, policy rationale
+compose.yaml              app, mlflow, prometheus, alertmanager, grafana (+ dev mock-market)
+.env.example              configuration keys, no real credentials
+Dockerfile                stages: app, mlflow, mock, render (PaaS-ready default)
+.github/workflows/ci.yml  tests -> image build -> GHCR publish -> container smoke test
+.dvc/ data/nvda.csv.dvc   DVC snapshots data-v1 / data-v2 (packaged remote: dvc-remote/)
+src/nvda/ tests/          service code and 76 tests
+challenge.md              individualized exercise and evidence
+monitoring/               Prometheus rules, Alertmanager (Slack), Grafana dashboard
+evidence/                 model manifest, drift backtest, mock replay traces, screenshots
+prompts.jsonl             AI interaction log
+submission.json           identity and artifact locations
+k8s/                      Kubernetes manifests (bonus)
 ```
-</details>
 
 ---
 
-## ⚠️ Limitations
+## Limitations
 
 > This is a **simulated research service**, not investment advice or an order-execution product.
 

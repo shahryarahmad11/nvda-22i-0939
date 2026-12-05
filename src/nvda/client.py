@@ -37,7 +37,8 @@ class MarketClient:
                  http: httpx.Client | None = None):
         self.base = base_url.rstrip("/")
         self._http = http or httpx.Client(timeout=timeout)
-        self._http.headers["Authorization"] = f"Bearer {token}"
+        if token:
+            self._http.headers["Authorization"] = f"Bearer {token}"
 
     def close(self) -> None:
         self._http.close()

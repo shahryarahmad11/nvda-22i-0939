@@ -177,6 +177,22 @@ Detection delay of the final version on injected shifts:
     HPA (1–4 replicas).
   - Liveness probes use `/health` and readiness probes use `/ready`.
 
+- **Hosting:** Docker Compose on the student machine, as the brief specifies. Replay only needs outbound HTTPS, so no inbound access is required.
+
+  A hosted PaaS (Render) was evaluated and not adopted:
+  - the free tier sleeps when idle, and a sleeping agent misses event deadlines;
+  - its disk is ephemeral, which breaks the persisted payloads and receipts the idempotence guarantees depend on;
+  - Blueprint deployment needs a paid plan.
+
+  The Dockerfile's default `render` stage stays deployable to any container host. It bakes in the md5-verified DVC snapshot `data-v2` and binds to `$PORT`.
+- **Operator connect window:** the instructor asked for the deployed app to accept the market server URL from the browser. `POST /connect` requires only the URL:
+  - the session ID is read from `/v1/session`;
+  - the token falls back to the configured `MARKET_API_TOKEN`;
+  - the server is probed before the running agent is switched.
+
+  This changes connection configuration only, which the brief's freeze rule permits.
+- **Kubernetes probes:** a startup probe (up to 3 minutes) was added after liveness probes killed pods that were slow to import libraries on a loaded node. Probe timeouts were raised to 5 s.
+
 ## 8. Risks and limitations
 
 - The predictive edge is small (§3). The replay score may land near the baseline.

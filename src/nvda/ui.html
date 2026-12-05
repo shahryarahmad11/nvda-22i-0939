@@ -72,13 +72,13 @@
 <dialog id="dlg">
   <form id="form" method="dialog">
     <h3 style="margin-top:0">Connect to the market server</h3>
-    <p style="color:var(--muted);margin:0">The agent polls this server, predicts each released session and submits automatically. Decision thresholds are frozen; only the connection changes.</p>
+    <p style="color:var(--muted);margin:0">Paste the server URL and press Connect. The agent polls this server, predicts each released session and submits automatically. Decision thresholds are frozen; only the connection changes.</p>
     <label>Market API base URL (without <code>/v1</code>)</label>
     <input id="url" placeholder="http://192.168.1.20:9000" required>
-    <label>Session ID</label>
-    <input id="session" placeholder="demo-01" required>
-    <label>Bearer token</label>
-    <input id="token" type="password" placeholder="••••••" required autocomplete="off">
+    <label>Session ID <i>(optional: detected from the server)</i></label>
+    <input id="session" placeholder="auto">
+    <label>Bearer token <i>(optional: uses the configured token if blank)</i></label>
+    <input id="token" type="password" placeholder="auto" autocomplete="off">
     <div class="msg" id="msg"></div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
       <button type="button" class="ghost" id="cancel">Cancel</button>
@@ -102,7 +102,7 @@ $("form").addEventListener("submit", async (e) => {
                              market_api_token: $("token").value }) });
     const body = await r.json();
     if (!r.ok) throw new Error(body.message || r.statusText);
-    $("msg").textContent = `Connected · server phase ${body.phase}`; $("msg").className = "msg up";
+    $("msg").textContent = `Connected to session ${body.session_id} · server phase ${body.phase}`; $("msg").className = "msg up";
     $("token").value = "";
     setTimeout(() => dlg.close(), 900);
     refresh();

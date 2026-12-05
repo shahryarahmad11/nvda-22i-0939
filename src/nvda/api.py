@@ -123,34 +123,44 @@ async def connect(request: Request):
         return _err("BAD_REQUEST", "body must be a JSON object", 400)
     url = str(body.get("market_api_url") or "").strip().rstrip("/")
     session_id = str(body.get("session_id") or "").strip()
-    token = str(body.get("market_api_token") or "").strip()
+    base = STATE["settings"]
+    # Only the URL is required: a blank token falls back to the configured MARKET_API_TOKEN,
+    # and a blank session id is taken from the server's own /v1/session response.
+    token = str(body.get("market_api_token") or "").strip() or (base.market_api_token if base else "") or ""
     if not url.startswith(("http://", "https://")):
         return _err("BAD_URL", "URL must start with http:// or https://", 422)
     if url.endswith("/v1"):
         return _err("BAD_URL", "give the base URL without /v1", 422)
-    if not session_id or not token:
-        return _err("MISSING_FIELD", "session ID and token are both required", 422)
 
+    headers = {"Authorization": f"Bearer {token}"} if token else {}
     try:
-        r = httpx.get(f"{url}/v1/session", headers={"Authorization": f"Bearer {token}"}, timeout=5.0)
+        r = httpx.get(f"{url}/v1/session", headers=headers, timeout=8.0)
     except httpx.HTTPError as e:
         return _err("UNREACHABLE", f"cannot reach {url} ({type(e).__name__})", 502)
     if r.status_code in (401, 403):
-        return _err("TOKEN_REJECTED", "the market server rejected the token", 401)
+        msg = "the market server rejected the token" if token else \
+              "the market server requires a bearer token: enter it in the token field"
+        return _err("TOKEN_REJECTED" if token else "TOKEN_REQUIRED", msg, 401)
     if r.status_code != 200:
         return _err("UPSTREAM_ERROR", f"market server answered HTTP {r.status_code}", 502)
     try:
         sess = r.json()
     except ValueError:
         return _err("UPSTREAM_ERROR", "market server did not return JSON", 502)
-    if sess.get("session_id") not in (None, session_id):
+    if not isinstance(sess, dict):
+        return _err("UPSTREAM_ERROR", "unexpected /v1/session response", 502)
+    server_sid = sess.get("session_id")
+    if session_id and server_sid not in (None, session_id):
         return _err("SESSION_MISMATCH",
-                    f"server is running session {sess.get('session_id')!r}, not {session_id!r}", 409)
+                    f"server is running session {server_sid!r}, not {session_id!r}", 409)
+    session_id = session_id or (str(server_sid) if server_sid else "")
+    if not session_id:
+        return _err("SESSION_UNKNOWN", "server did not report a session id: enter it manually", 422)
 
     if not _CONNECT_LOCK.acquire(blocking=False):
         return _err("BUSY", "a connection change is already in progress", 409)
     try:
-        old, base = STATE["agent"], STATE["settings"]
+        old = STATE["agent"]
         new_s = dataclasses.replace(base, data_mode="replay", market_api_url=url,
                                     market_api_token=token, session_id=session_id)
         if old is not None:
