@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NVDA Market Intelligence · 22I-0939</title>
+<style>
+  :root { --bg:#0f1419; --card:#1a2129; --line:#2a333d; --text:#e6e9ee; --muted:#8b96a3;
+          --up:#2ea043; --down:#da3633; --accent:#3b82f6; --warn:#d29922; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--text); }
+  header { display:flex; align-items:center; justify-content:space-between; padding:16px 24px; border-bottom:1px solid var(--line); }
+  header h1 { font-size:17px; margin:0; }
+  header small { color:var(--muted); }
+  main { max-width:1100px; margin:0 auto; padding:20px 24px; display:grid; gap:16px;
+         grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--muted); margin:0 0 8px; font-weight:600; }
+  .big { font-size:30px; font-weight:700; }
+  .wide { grid-column:1/-1; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; background:var(--line); }
+  .up { color:var(--up); } .down { color:var(--down); } .warn { color:var(--warn); }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  th,td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); font-size:13px; }
+  th { color:var(--muted); font-weight:600; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:8px; padding:8px 14px; font-weight:600; cursor:pointer; }
+  button.ghost { background:transparent; border:1px solid var(--line); color:var(--text); }
+  .bar { height:8px; background:var(--line); border-radius:4px; overflow:hidden; margin-top:8px; }
+  .bar > div { height:100%; background:var(--accent); }
+  dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:12px; width:min(460px,92vw); padding:20px; }
+  dialog::backdrop { background:rgba(0,0,0,.6); }
+  label { display:block; margin:10px 0 4px; color:var(--muted); font-size:12px; }
+  input { width:100%; padding:9px 10px; border-radius:8px; border:1px solid var(--line); background:var(--bg); color:var(--text); }
+  .msg { margin-top:10px; font-size:13px; min-height:18px; }
+  code { background:var(--bg); padding:1px 5px; border-radius:4px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>📈 NVDA Market Intelligence</h1><small>Roll <b id="roll">–</b> · mode <b id="mode">–</b> · <span id="conn">not connected</span></small></div>
+  <button id="openConnect">Connect to market server</button>
+</header>
+
+<main>
+  <div class="card"><h2>Latest decision</h2>
+    <div class="big" id="dir">–</div>
+    <div>P(UP) <b id="prob">–</b> · <span id="reason" class="pill">–</span></div>
+    <div class="bar"><div id="probbar" style="width:0%"></div></div>
+    <small id="asof" style="color:var(--muted)"></small>
+  </div>
+  <div class="card"><h2>Agent</h2>
+    <div class="big" id="state" style="font-size:20px">–</div>
+    <div>last action <b id="action">–</b></div><div>event <b id="event">–</b></div>
+    <div>phase <b id="phase">–</b></div>
+  </div>
+  <div class="card"><h2>Model</h2>
+    <div class="big" id="model" style="font-size:22px">–</div>
+    <div>retraining <b id="retraining">–</b></div>
+    <div>drift <b id="drift">–</b></div>
+  </div>
+  <div class="card"><h2>Submissions</h2>
+    <div class="big" id="accepted">0</div>
+    <div>abstained <b id="abstained">0</b> · failures <b id="failures">0</b></div>
+    <div>last receipt <code id="receipt">–</code></div>
+  </div>
+  <div class="card wide"><h2>Recent decisions</h2>
+    <table><thead><tr><th>event</th><th>as_of → target</th><th>status</th><th>direction</th><th>P(UP)</th><th>model</th><th>drift</th><th>receipt</th></tr></thead>
+      <tbody id="rows"><tr><td colspan="8" style="color:var(--muted)">No decisions yet.</td></tr></tbody></table>
+  </div>
+</main>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h3 style="margin-top:0">Connect to the market server</h3>
+    <p style="color:var(--muted);margin:0">The agent polls this server, predicts each released session and submits automatically. Decision thresholds are frozen; only the connection changes.</p>
+    <label>Market API base URL (without <code>/v1</code>)</label>
+    <input id="url" placeholder="http://192.168.1.20:9000" required>
+    <label>Session ID</label>
+    <input id="session" placeholder="demo-01" required>
+    <label>Bearer token</label>
+    <input id="token" type="password" placeholder="••••••" required autocomplete="off">
+    <div class="msg" id="msg"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+      <button type="button" class="ghost" id="cancel">Cancel</button>
+      <button type="submit" id="go">Connect</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const dlg = $("dlg");
+$("openConnect").onclick = () => dlg.showModal();
+$("cancel").onclick = () => dlg.close();
+
+$("form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  $("msg").textContent = "Checking server…"; $("msg").className = "msg";
+  try {
+    const r = await fetch("/connect", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ market_api_url: $("url").value.trim(), session_id: $("session").value.trim(),
+                             market_api_token: $("token").value }) });
+    const body = await r.json();
+    if (!r.ok) throw new Error(body.message || r.statusText);
+    $("msg").textContent = `Connected · server phase ${body.phase}`; $("msg").className = "msg up";
+    $("token").value = "";
+    setTimeout(() => dlg.close(), 900);
+    refresh();
+  } catch (err) { $("msg").textContent = "✗ " + err.message; $("msg").className = "msg down"; }
+});
+
+function fmt(p) { return p == null ? "–" : (p * 100).toFixed(1) + "%"; }
+
+async function refresh() {
+  try {
+    const [st, recent] = await Promise.all([fetch("/agent/status").then(r => r.json()),
+                                            fetch("/ui/recent").then(r => r.json())]);
+    $("roll").textContent = st.roll_no ?? "–"; $("mode").textContent = st.mode ?? "–";
+    $("conn").textContent = recent.connection ? `connected to ${recent.connection.market_api_url} · session ${recent.connection.session_id}` : "not connected (offline)";
+    $("state").textContent = st.state ?? "–"; $("action").textContent = st.last_action ?? "–";
+    $("event").textContent = st.last_event_id ?? "–"; $("phase").textContent = st.session_phase ?? "–";
+    $("model").textContent = st.model_version ?? "–"; $("retraining").textContent = st.retraining ? "yes" : "no";
+    $("drift").innerHTML = st.drift_detected ? '<span class="warn">DETECTED</span>' : "none";
+    $("receipt").textContent = st.last_receipt_id ? st.last_receipt_id.slice(0, 12) + "…" : "–";
+    $("accepted").textContent = recent.counts.accepted; $("abstained").textContent = recent.counts.abstained;
+    $("failures").textContent = recent.counts.failed;
+    const p = recent.latest;
+    if (p) {
+      $("dir").textContent = p.direction ?? "ABSTAINED";
+      $("dir").className = "big " + (p.direction === "UP" ? "up" : p.direction === "DOWN" ? "down" : "warn");
+      $("prob").textContent = fmt(p.probability_up); $("reason").textContent = p.reason_code;
+      $("probbar").style.width = p.probability_up == null ? "0%" : (p.probability_up * 100) + "%";
+      $("asof").textContent = `as_of ${p.as_of} → ${p.target_date ?? "next session"}`;
+    }
+    $("rows").innerHTML = recent.rows.length ? recent.rows.map(r => `<tr>
+      <td>${r.event_id}</td><td>${r.as_of} → ${r.target_date ?? ""}</td><td>${r.status}</td>
+      <td class="${r.direction === 'UP' ? 'up' : r.direction === 'DOWN' ? 'down' : 'warn'}">${r.direction ?? "–"}</td>
+      <td>${fmt(r.probability_up)}</td><td>${r.model_version ?? "–"}</td><td>${r.drift_detected ? "⚠" : ""}</td>
+      <td><code>${r.receipt ? r.receipt.slice(0, 10) + "…" : (r.submission_status ?? "")}</code></td></tr>`).join("")
+      : '<tr><td colspan="8" style="color:var(--muted)">No decisions yet.</td></tr>';
+  } catch (e) { /* app restarting: keep last view */ }
+}
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

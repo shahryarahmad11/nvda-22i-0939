@@ -43,7 +43,14 @@ class MarketClient:
         self._http.close()
 
     def _get(self, path: str, **params) -> dict[str, Any]:
-        r = self._http.get(f"{self.base}{path}", params=params or None)
+        """GET with a short retry on 429/5xx (honours Retry-After, capped)."""
+        for attempt in range(3):
+            r = self._http.get(f"{self.base}{path}", params=params or None)
+            if r.status_code in TRANSIENT and attempt < 2:
+                time.sleep(min(float(r.headers.get("Retry-After", 0) or 1), 10))
+                continue
+            r.raise_for_status()
+            return r.json()
         r.raise_for_status()
         return r.json()
 

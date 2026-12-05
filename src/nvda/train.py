@@ -58,7 +58,7 @@ def _incumbent_comparison(reg: Registry, bars: pd.DataFrame, wf, cand_probs) -> 
 
 def train(bars: pd.DataFrame, models_dir: str | Path, *, trigger: str = "manual",
           data_version: str | None = None, raw_bars: list | None = None,
-          force_reject: bool = False) -> dict[str, Any]:
+          force_reject: bool = False, ignore_incumbent: bool = False) -> dict[str, Any]:
     """Train a candidate on validated ``bars`` and run the promotion gate.
 
     ``force_reject`` exists only for tests/demo of the rejection path: it
@@ -94,7 +94,9 @@ def train(bars: pd.DataFrame, models_dir: str | Path, *, trigger: str = "manual"
                  "probs_sample": [float(p) for p in probs[-250:]]}
     if force_reject:
         cand_eval["probs_sample"] = [float("nan")]
-    inc_meta, inc_cmp = _incumbent_comparison(reg, bars, wf, probs)
+    # An incumbent trained past the visible data cannot be compared (or served)
+    # without leaking the future; the gate then judges the candidate on its own.
+    inc_meta, inc_cmp = (None, None) if ignore_incumbent else _incumbent_comparison(reg, bars, wf, probs)
     gate = quality_gate(cand_eval, inc_meta, inc_cmp)
 
     meta = reg.save_candidate(predictor, meta)

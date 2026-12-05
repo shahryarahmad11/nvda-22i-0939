@@ -36,3 +36,11 @@ groups:
         labels: { severity: critical }
         annotations:
           summary: "NVDA app is not being scraped"
+
+      - alert: NvdaAgentDown
+        expr: nvda_agent_up == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "NVDA agent loop is not running"
+          description: "The app is up but the agent thread stopped (see /agent/status and agent_events.jsonl ERROR/AGENT_CRASHED)."

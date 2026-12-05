@@ -4,12 +4,16 @@ Run: uvicorn nvda.api:app --host 0.0.0.0 --port 8000
 """
 from __future__ import annotations
 
+import dataclasses
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import JSONResponse, PlainTextResponse
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from .agent import Agent
@@ -18,7 +22,10 @@ from .config import load_settings
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"),
                     format="%(asctime)s %(levelname)s %(name)s %(message)s")
 
-STATE: dict = {"agent": None, "settings": None, "error": None}
+STATE: dict = {"agent": None, "settings": None, "error": None, "connection": None}
+_CONNECT_LOCK = threading.Lock()
+UI_HTML = Path(__file__).with_name("ui.html")
+log = logging.getLogger("nvda.api")
 
 
 @asynccontextmanager
@@ -28,6 +35,8 @@ async def lifespan(app: FastAPI):
         STATE["settings"] = s
         agent = Agent(s)
         STATE["agent"] = agent
+        if s.replay:
+            STATE["connection"] = {"market_api_url": s.market_api_url, "session_id": s.session_id}
         agent.load_model()
         if s.agent_enabled:
             agent.start()
@@ -84,3 +93,92 @@ def agent_status():
 @app.get("/metrics")
 def metrics():
     return PlainTextResponse(generate_latest().decode(), media_type=CONTENT_TYPE_LATEST)
+
+
+# ---- operator UI: connect the running agent to a market server ------------------
+def _err(code: str, message: str, status: int) -> JSONResponse:
+    return JSONResponse({"error_code": code, "message": message}, status_code=status)
+
+
+@app.get("/", response_class=HTMLResponse)
+def ui():
+    return HTMLResponse(UI_HTML.read_text(encoding="utf-8"))
+
+
+@app.post("/connect")
+async def connect(request: Request):
+    """Switch the running agent to replay against a market server.
+
+    The server is probed first (reachable, token accepted, session id matches), so a
+    typo never tears down a working agent. The token is held in memory only: it is
+    never echoed, logged, or written to state/evidence.
+    """
+    if os.environ.get("UI_CONNECT_ENABLED", "true").lower() == "false":
+        return _err("DISABLED", "connecting from the UI is disabled on this deployment", 403)
+    try:
+        body = await request.json()
+    except Exception:
+        return _err("BAD_REQUEST", "body must be JSON", 400)
+    if not isinstance(body, dict):
+        return _err("BAD_REQUEST", "body must be a JSON object", 400)
+    url = str(body.get("market_api_url") or "").strip().rstrip("/")
+    session_id = str(body.get("session_id") or "").strip()
+    token = str(body.get("market_api_token") or "").strip()
+    if not url.startswith(("http://", "https://")):
+        return _err("BAD_URL", "URL must start with http:// or https://", 422)
+    if url.endswith("/v1"):
+        return _err("BAD_URL", "give the base URL without /v1", 422)
+    if not session_id or not token:
+        return _err("MISSING_FIELD", "session ID and token are both required", 422)
+
+    try:
+        r = httpx.get(f"{url}/v1/session", headers={"Authorization": f"Bearer {token}"}, timeout=5.0)
+    except httpx.HTTPError as e:
+        return _err("UNREACHABLE", f"cannot reach {url} ({type(e).__name__})", 502)
+    if r.status_code in (401, 403):
+        return _err("TOKEN_REJECTED", "the market server rejected the token", 401)
+    if r.status_code != 200:
+        return _err("UPSTREAM_ERROR", f"market server answered HTTP {r.status_code}", 502)
+    try:
+        sess = r.json()
+    except ValueError:
+        return _err("UPSTREAM_ERROR", "market server did not return JSON", 502)
+    if sess.get("session_id") not in (None, session_id):
+        return _err("SESSION_MISMATCH",
+                    f"server is running session {sess.get('session_id')!r}, not {session_id!r}", 409)
+
+    if not _CONNECT_LOCK.acquire(blocking=False):
+        return _err("BUSY", "a connection change is already in progress", 409)
+    try:
+        old, base = STATE["agent"], STATE["settings"]
+        new_s = dataclasses.replace(base, data_mode="replay", market_api_url=url,
+                                    market_api_token=token, session_id=session_id)
+        if old is not None:
+            old.stop(join_timeout=20)   # finish the in-flight event first: no double submit
+        agent = Agent(new_s)            # same state store: accepted events stay idempotent
+        agent.load_model()
+        agent.start()
+        STATE.update(agent=agent, settings=new_s,
+                     connection={"market_api_url": url, "session_id": session_id})
+        log.info("agent switched to replay: %s session=%s", url, session_id)
+    finally:
+        _CONNECT_LOCK.release()
+    return {"connected": True, "phase": sess.get("phase"), "session_id": session_id}
+
+
+@app.get("/ui/recent")
+def ui_recent(limit: int = 30):
+    a = STATE["agent"]
+    rows, counts = [], {"accepted": 0, "abstained": 0, "failed": 0}
+    if a is not None:
+        sid = STATE["settings"].session_id if STATE["settings"] else None
+        subs = [s for s in a.store.submissions() if sid is None or s["payload"].get("session_id") == sid]
+        for s in subs:
+            counts["accepted"] += s["status"] == "ACCEPTED"
+            counts["failed"] += s["status"] == "FAILED"
+            counts["abstained"] += s["payload"].get("status") == "ABSTAINED"
+        for s in reversed(subs[-max(1, min(limit, 200)):]):
+            rec = s["receipt"] or {}
+            rows.append({**s["payload"], "receipt": rec.get("receipt_id"), "submission_status": s["status"]})
+    latest = a.latest_prediction if a is not None else None
+    return {"connection": STATE["connection"], "counts": counts, "latest": latest, "rows": rows}

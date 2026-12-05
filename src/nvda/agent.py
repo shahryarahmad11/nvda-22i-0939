@@ -120,6 +120,25 @@ class Agent:
         self._record_training(res, event_id=None, trigger_id=None)
         self.load_model()
 
+    def ensure_model_not_ahead(self, hist: pd.DataFrame, as_of: str | None,
+                               event_id: str | None) -> None:
+        """Real-life guard: a stored model trained on dates after the session's
+        as_of would leak the future. Retrain on visible history only."""
+        if not self.model_meta or not as_of or self.model_meta["trained_through"] <= as_of:
+            return
+        visible = hist[hist["date"] <= as_of].reset_index(drop=True)
+        self.record("RETRAIN_REQUESTED", "MODEL_AHEAD_OF_DATA", event_id,
+                    {"model_version": self.model_meta["model_version"],
+                     "trained_through": self.model_meta["trained_through"], "as_of": as_of,
+                     "visible_rows": len(visible)})
+        if len(visible) < GATE_MIN_TRAIN_ROWS + 60:
+            return                       # decide() abstains MODEL_UNAVAILABLE until enough data
+        from .train import train
+        res = train(visible, self.s.models_path, trigger="model_ahead_of_data",
+                    data_version=f"history@{as_of}", ignore_incumbent=True)
+        self._record_training(res, event_id, {"trigger": ["model_ahead_of_data"]})
+        self.load_model()
+
     # ---------------------------------------------------------------- history
     def ingest_snapshot(self, bars_raw: list[Any], event_id: str | None, as_of: str | None):
         """Archive raw snapshot, validate, merge into valid history."""
@@ -341,6 +360,7 @@ class Agent:
                                          "data_sha256": data_sha, "raw_snapshot": raw_path})
         self.record("VALIDATE", "PASS" if rep.ok else "FAIL", eid, rep.summary())
 
+        self.ensure_model_not_ahead(hist, session["as_of"], eid)
         drift = None
         if self.model_meta is not None:
             try:
@@ -376,10 +396,14 @@ class Agent:
                             {"expected": self.s.session_id, "got": sess.get("session_id")}, central=False)
             elif phase == "WAITING":
                 self.status["state"] = "WAITING"
-                if self.model is None and not self.load_model():
+                if not self.store.get(f"warmup_done:{sess.get('session_id')}"):
+                    self.load_model()
                     snap = self.client.bars(self.s.bars_limit)
                     _, hist, _, _ = self.ingest_snapshot(snap.get("bars") or [], None, snap.get("as_of"))
                     self.ensure_model(hist)
+                    last = hist["date"].iloc[-1] if len(hist) else None
+                    self.ensure_model_not_ahead(hist, last, None)
+                    self.store.set(f"warmup_done:{sess.get('session_id')}", True)
             elif phase == "OPEN" and sess.get("event_id"):
                 self.status["state"] = "PROCESSING"
                 if self.model is None:
@@ -388,6 +412,23 @@ class Agent:
                 self.status["state"] = "LISTENING"
             elif phase == "CLOSED":
                 self.status["state"] = "WAITING_NEXT_EVENT"
+                eid = sess.get("event_id")
+                prior = self.store.submission(sess["session_id"], eid) if eid else None
+                if prior and prior["status"] == "PENDING":
+                    # our POST may have been accepted before a timeout: an identical
+                    # retry returns the original receipt (never a new decision)
+                    res = self.client.submit_prediction(prior["payload_text"], None)
+                    if res.ok:
+                        self.store.mark_submission(sess["session_id"], eid, "ACCEPTED", utcnow(),
+                                                   res.body, res.http_status)
+                        M.PREDICTIONS.labels(status=prior["payload"]["status"]).inc()
+                        self.record("SUBMIT", "RECEIPT_RECOVERED_AFTER_CLOSE", eid,
+                                    {"http_status": res.http_status, "receipt": res.body})
+                    elif res.http_status in (409, 422):
+                        self.store.mark_submission(sess["session_id"], eid, "FAILED", utcnow(),
+                                                   None, res.http_status, res.error)
+                        self.record("SUBMIT", "MISSED_AFTER_CLOSE", eid,
+                                    {"http_status": res.http_status, "error": res.error})
             elif phase == "FINISHED":
                 if self.status["state"] != "FINISHED":
                     snap = self.client.bars(self.s.bars_limit)
@@ -475,7 +516,10 @@ class Agent:
             threads.append(threading.Thread(target=guarded(self.run_offline), name="agent", daemon=True))
         for t in threads:
             t.start()
+        self._threads = threads
         return threads
 
-    def stop(self) -> None:
+    def stop(self, join_timeout: float = 0.0) -> None:
         self._stop.set()
+        for t in getattr(self, "_threads", []):
+            t.join(join_timeout)

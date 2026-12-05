@@ -1,0 +1,9 @@
+groups:
+  - name: nvda-recording
+    rules:
+      - record: nvda:predictions:rate5m
+        expr: sum by (status) (rate(nvda_predictions_total[5m]))
+      - record: nvda:submission_failure_ratio:1h
+        expr: sum(increase(nvda_submission_failures_total[1h])) / clamp_min(sum(increase(nvda_predictions_total[1h])), 1)
+      - record: nvda:prediction_latency_seconds:p95_5m
+        expr: histogram_quantile(0.95, sum by (le) (rate(nvda_prediction_latency_seconds_bucket[5m])))

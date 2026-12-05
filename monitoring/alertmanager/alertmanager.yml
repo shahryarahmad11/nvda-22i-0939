@@ -1,21 +1,47 @@
 # __SLACK_WEBHOOK_URL__ is replaced at container start from the SLACK_WEBHOOK_URL
 # environment variable (.env, never committed). No secret is stored here.
+# Routing follows the course pattern: one receiver per severity, all to #nvda-alerts
+# (single student channel), so the message format shows the severity at a glance.
+global:
+  resolve_timeout: 5m
+
 route:
-  receiver: slack
+  receiver: slack-default
   group_by: [alertname]
   group_wait: 10s
   group_interval: 1m
   repeat_interval: 2h
+  routes:
+    - matchers: ['severity="critical"']
+      receiver: slack-critical
+    - matchers: ['severity="warning"']
+      receiver: slack-warning
+    - matchers: ['severity="info"']
+      receiver: slack-info
 
 receivers:
-  - name: slack
+  - name: slack-critical
     slack_configs:
-      - api_url: "__SLACK_WEBHOOK_URL__"
+      - &slack
+        api_url: "__SLACK_WEBHOOK_URL__"
         channel: "#nvda-alerts"
         send_resolved: true
-        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (nvda-22i-0939)'
+        title: ':red_circle: [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (nvda-22i-0939)'
         text: >-
-          {{ range .Alerts }}*{{ .Annotations.summary }}*
-          {{ .Annotations.description }}
-          severity={{ .Labels.severity }} started={{ .StartsAt }}
+          {{ range .Alerts }}*Alert:* {{ .Labels.alertname }}
+          *Severity:* {{ .Labels.severity }}
+          *Summary:* {{ .Annotations.summary }}
+          *Description:* {{ .Annotations.description }}
+          *Started:* {{ .StartsAt }}
           {{ end }}
+  - name: slack-warning
+    slack_configs:
+      - <<: *slack
+        title: ':warning: [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (nvda-22i-0939)'
+  - name: slack-info
+    slack_configs:
+      - <<: *slack
+        title: ':information_source: [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (nvda-22i-0939)'
+  - name: slack-default
+    slack_configs:
+      - <<: *slack

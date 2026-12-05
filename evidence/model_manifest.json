@@ -1,0 +1,62 @@
+{
+  "model_version": "nvda-v1",
+  "model_path": "models/nvda-v1/model.joblib",
+  "model_sha256": "5bd3625b874927573cdd3854715bc5e9ef0680e0d63b76b6460d525cf6c4ac9c",
+  "family": "logreg",
+  "blend_w": 0.5,
+  "trained_through": "2018-02-07",
+  "data_sha256": "6037638e0fd9636d2809a520d7210c8c74c55f47d76f0d87f249b85ff44acbd8",
+  "data_version": null,
+  "mlflow_run_id": "8c2700575ebe4651b346e710567eccdf",
+  "validation_metrics": {
+    "brier": 0.24864517647585985,
+    "accuracy": 0.5468113975576662,
+    "balanced_accuracy": 0.4965399216811646,
+    "log_loss": 0.6905382934826403,
+    "coverage": 1.0,
+    "n": 737
+  },
+  "baseline_brier": 0.25066787275742497,
+  "gate": {
+    "passed": true,
+    "checks": {
+      "finite_probabilities": true,
+      "min_train_rows": true,
+      "beats_baseline": true,
+      "not_worse_than_incumbent": true
+    },
+    "criteria": {
+      "min_train_rows": 500,
+      "baseline_eps": 0.0,
+      "incumbent_eps": 0.002,
+      "min_incumbent_rows": 20
+    }
+  },
+  "history": [
+    {
+      "timestamp_utc": "2026-12-05T06:42:31Z",
+      "action": "PROMOTE",
+      "old_version": null,
+      "new_version": "nvda-v1",
+      "new_sha256": "5bd3625b874927573cdd3854715bc5e9ef0680e0d63b76b6460d525cf6c4ac9c",
+      "gate": {
+        "passed": true,
+        "checks": {
+          "finite_probabilities": true,
+          "min_train_rows": true,
+          "beats_baseline": true,
+          "not_worse_than_incumbent": true
+        },
+        "incumbent_comparison": "no incumbent",
+        "criteria": {
+          "min_train_rows": 500,
+          "baseline_eps": 0.0,
+          "incumbent_eps": 0.002,
+          "min_incumbent_rows": 20
+        },
+        "incumbent_cmp": null,
+        "mlflow_run_id": "8c2700575ebe4651b346e710567eccdf"
+      }
+    }
+  ]
+}

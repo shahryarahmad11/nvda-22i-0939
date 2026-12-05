@@ -185,3 +185,33 @@ def test_replay_requires_credentials():
         load_settings({"ROLL_NO": "22I-0939", "DATA_MODE": "replay", "MARKET_API_URL": "http://x/v1",
                        "MARKET_API_TOKEN": "t", "SESSION_ID": "s"})
     assert load_settings({"ROLL_NO": "00I-0001"}).roll_no == "00I-0001"   # leading zeros kept
+
+
+def test_model_trained_past_session_data_is_retrained_on_visible_history(tmp_path, monkeypatch):
+    """Real-life: the stored model is newer than the replay's as_of -> no leakage."""
+    from nvda.train import train
+    server, tc = _mock(tmp_path, monkeypatch)
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", f"file:{tmp_path / 'mlruns'}")
+    monkeypatch.setenv("EVIDENCE_PATH", str(tmp_path / "evidence"))
+    train(make_bars(720, seed=7), tmp_path / "models")        # trained through the full series
+    a = _agent(tmp_path, monkeypatch, tc)
+    a.poll_once()                                              # WAITING: warm-up = 640 rows
+    warm_last = make_bars(720, seed=7)["date"].iloc[WARMUP - 1]
+    assert a.model_meta["trained_through"] <= warm_last
+    tc.post("/admin/advance"); a.poll_once()
+    p = a.latest_prediction
+    assert p["status"] == "PREDICTED" and p["trained_through"] <= p["as_of"]
+    assert any(e["outcome"] == "MODEL_AHEAD_OF_DATA" for e in _events(tmp_path))
+
+
+def test_pending_payload_receipt_recovered_after_close(tmp_path, monkeypatch):
+    server, tc = _mock(tmp_path, monkeypatch)
+    a = _agent(tmp_path, monkeypatch, tc)
+    a.poll_once(); tc.post("/admin/advance"); a.poll_once()
+    sub = a.store.submission("demo-01", "evt-0001")
+    # simulate: server accepted, but our side lost the receipt (timeout)
+    a.store.mark_submission("demo-01", "evt-0001", "PENDING", "2026-01-01T00:00:00Z")
+    tc.post("/admin/close"); a.poll_once()
+    rec = a.store.submission("demo-01", "evt-0001")
+    assert rec["status"] == "ACCEPTED" and rec["payload_text"] == sub["payload_text"]
+    assert any(e["outcome"] == "RECEIPT_RECOVERED_AFTER_CLOSE" for e in _events(tmp_path))
