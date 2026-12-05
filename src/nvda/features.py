@@ -48,7 +48,13 @@ def build_features(bars: pd.DataFrame) -> pd.DataFrame:
     sma = close.rolling(20, min_periods=20).mean()
     f["dist_sma_20"] = close / sma - 1.0
 
-    f[FEATURE_COLUMNS] = f[FEATURE_COLUMNS].replace([np.inf, -np.inf], np.nan)
+    # drift-monitoring only (not a model input): volume vs a slow causal baseline,
+    # so a persistent volume regime change is not normalised away within 20 days
+    vol_med = vol.rolling(120, min_periods=60).median()
+    f["volume_ratio_120"] = vol / vol_med.replace(0.0, np.nan)
+
+    cols = FEATURE_COLUMNS + ["volume_ratio_120"]
+    f[cols] = f[cols].replace([np.inf, -np.inf], np.nan)
     return f
 
 

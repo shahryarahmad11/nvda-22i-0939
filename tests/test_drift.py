@@ -15,7 +15,7 @@ def feats(n, seed, ret_scale=0.02, vol_mult=1.0, ret_shift=0.0):
         "ret_1": rng.normal(ret_shift, ret_scale, n),
         "range_rel": np.abs(rng.normal(0, ret_scale, n)) + 0.005,
         "body_rel": rng.normal(0, ret_scale / 2, n),
-        "volume_ratio_20": rng.lognormal(0, 0.3, n) * vol_mult,
+        "volume_ratio_120": rng.lognormal(0, 0.3, n) * vol_mult,
     })
 
 
@@ -44,17 +44,19 @@ def test_no_drift_on_same_distribution():
     rep = check_drift(feats(800, 1), feats(60, 2))
     assert rep.evaluated
     assert not rep.data_drift, rep.to_dict()
-    assert rep.domain_auc < 0.75
+    assert rep.domain_auc < 0.85
 
 
 @pytest.mark.parametrize("kw, feature", [
     ({"ret_scale": 0.06}, "ret_1"),            # volatility regime x3
-    ({"vol_mult": 4.0}, "volume_ratio_20"),    # volume regime x4
+    ({"vol_mult": 4.0}, "volume_ratio_120"),   # volume regime x4
 ])
 def test_detects_shift(kw, feature):
     rep = check_drift(feats(800, 1), feats(60, 3, **kw))
     assert rep.data_drift and rep.actionable
-    assert rep.features[feature]["psi"] > PSI_ALERT
+    # a volatility regime is caught via range_rel and/or ret_1; volume via volume_ratio_120
+    assert any(f["alert"] for f in rep.features.values())
+    assert rep.features[feature]["psi"] > PSI_ALERT       # above the industry 0.25 band
 
 
 def test_multivariate_correlation_flip_detected_by_domain_classifier():
@@ -67,7 +69,7 @@ def test_multivariate_correlation_flip_detected_by_domain_classifier():
     assert abs(psi(ref["a"], cur["a"])) < PSI_ALERT        # marginal looks fine
     # linear classifier can't see a pure correlation flip; add the product term
     ref["ab"], cur["ab"] = ref.a * ref.b, cur.a * cur.b
-    assert domain_classifier_auc(ref, cur) > 0.75
+    assert domain_classifier_auc(ref, cur) > 0.85
 
 
 def test_insufficient_window_not_evaluated():

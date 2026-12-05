@@ -33,17 +33,19 @@ from scipy import stats
 # --------------------------------------------------------------------------- #
 # Frozen policy constants
 # --------------------------------------------------------------------------- #
-DRIFT_FEATURES = ["ret_1", "range_rel", "body_rel", "volume_ratio_20"]
-CURRENT_WINDOW = 60          # ~ one quarter of sessions
-MIN_CURRENT = 30             # below this, data drift is not evaluated
+DRIFT_FEATURES = ["ret_1", "range_rel", "body_rel", "volume_ratio_120"]
+CURRENT_WINDOW = 20          # ~ one trading month of sessions
+MIN_CURRENT = 20             # below this, data drift is not evaluated
 
 PSI_BINS = 10                # reference-quantile bins
 PSI_EPS = 1e-4               # zero-frequency floor (PSI is undefined at 0)
+PSI_MIN_PER_BIN = 5          # cap bins so each expects >= 5 current rows
+PSI_NULL_Q = 0.99            # PSI alert = max(0.25, 99th pct of the no-drift null)
 PSI_WARN = 0.10              # 0.10-0.25 "investigate"
 PSI_ALERT = 0.25             # > 0.25 "substantial change"
 KS_ALPHA = 0.05              # Bonferroni-corrected across DRIFT_FEATURES
 
-DOMAIN_AUC_ALERT = 0.75      # 0.75-0.90 "stronger evidence of a difference"
+DOMAIN_AUC_ALERT = 0.85      # between "stronger" (0.75-0.90) and "highly distinguishable"; 0.75 gave 14% alarms on NVDA history
 DOMAIN_CV_FOLDS = 5
 
 LABEL_MIN = 30               # matured labels required for label-shift test
@@ -73,19 +75,33 @@ def psi(reference: np.ndarray, current: np.ndarray, bins: int = PSI_BINS,
         eps: float = PSI_EPS) -> float:
     """PSI for a *numeric* feature, using reference-quantile bins.
 
-    Edges are reference quantiles (equal-mass bins), outer edges open so
-    out-of-range current values land in the end bins. Zero proportions are
-    floored at ``eps`` and renormalised.
+    Small-sample handling (lecture: PSI is sensitive to bin definition and
+    zero frequencies): the number of bins is capped so each holds >= 5
+    expected current observations, and counts get +0.5 (Laplace/Jeffreys)
+    smoothing so an empty bin cannot explode the index.
     """
     ref = np.asarray(reference, float)
     cur = np.asarray(current, float)
     ref, cur = ref[np.isfinite(ref)], cur[np.isfinite(cur)]
     if ref.size == 0 or cur.size == 0:
         return float("nan")
-    edges = np.unique(np.quantile(ref, np.linspace(0, 1, bins + 1))[1:-1])
-    e = np.bincount(np.searchsorted(edges, ref, side="right"), minlength=edges.size + 1) / ref.size
-    a = np.bincount(np.searchsorted(edges, cur, side="right"), minlength=edges.size + 1) / cur.size
-    return psi_from_proportions(e, a, eps)
+    k = int(max(2, min(bins, cur.size // PSI_MIN_PER_BIN)))
+    edges = np.unique(np.quantile(ref, np.linspace(0, 1, k + 1))[1:-1])
+    ce = np.bincount(np.searchsorted(edges, ref, side="right"), minlength=edges.size + 1) + 0.5
+    ca = np.bincount(np.searchsorted(edges, cur, side="right"), minlength=edges.size + 1) + 0.5
+    return psi_from_proportions(ce / ce.sum(), ca / ca.sum(), eps)
+
+
+def psi_threshold(n_ref: int, n_cur: int, bins: int = PSI_BINS) -> float:
+    """Sample-size-aware PSI alert threshold.
+
+    Under H0, PSI ~ chi2(k-1) * (1/n_cur + 1/n_ref) asymptotically, so for
+    small current windows the 0.25 rule of thumb is inside the noise. Use the
+    99th percentile of that null, never below the industry 0.25.
+    """
+    k = int(max(2, min(bins, n_cur // PSI_MIN_PER_BIN)))
+    null_q = stats.chi2.ppf(PSI_NULL_Q, k - 1) * (1.0 / n_cur + 1.0 / n_ref)
+    return float(max(PSI_ALERT, null_q))
 
 
 def ks(reference: np.ndarray, current: np.ndarray) -> tuple[float, float]:
@@ -200,10 +216,12 @@ def check_drift(reference_features: pd.DataFrame,
     # ---- data drift (univariate + multivariate) ----------------------------
     if rep.evaluated:
         alpha = KS_ALPHA / len(DRIFT_FEATURES)
+        thr = psi_threshold(len(ref), len(cur))
+        rep.window["psi_alert_threshold"] = thr
         for col in DRIFT_FEATURES:
             p_val = psi(ref[col].to_numpy(), cur[col].to_numpy())
             d, pv = ks(ref[col].to_numpy(), cur[col].to_numpy())
-            alert = p_val > PSI_ALERT and pv < alpha
+            alert = p_val > thr and pv < alpha
             rep.features[col] = {"psi": p_val, "ks_d": d, "ks_p": pv, "alert": alert}
             if alert:
                 rep.data_drift = True

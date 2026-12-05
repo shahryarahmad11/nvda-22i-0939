@@ -1,0 +1,23 @@
+checks 132 alert rate 0.288
+{'count': 132.0, 'mean': 0.515, 'std': 0.373, 'min': 0.086, '25%': 0.251, '50%': 0.392, '75%': 0.714, 'max': 2.128}
+{'count': 132.0, 'mean': 0.612, 'std': 0.118, 'min': 0.28, '25%': 0.541, '50%': 0.63, '75%': 0.687, 'max': 0.91}
+{'feature:volume_ratio_120': 30, 'feature:range_rel': 22, 'feature:ret_1': 3, 'domain_classifier': 1}
+          date  alert   psi_max       auc                                                       reasons
+0   2015-06-29   True  0.853134  0.640038                                    [feature:volume_ratio_120]
+15  2015-10-14   True  0.674900  0.676047                                           [feature:range_rel]
+16  2015-10-21   True  0.875698  0.749917                 [feature:range_rel, feature:volume_ratio_120]
+30  2016-02-02   True  1.023728  0.760193                                           [feature:range_rel]
+31  2016-02-09   True  1.159382  0.736854                                           [feature:range_rel]
+32  2016-02-17   True  1.159659  0.769721                                           [feature:range_rel]
+33  2016-02-24   True  1.516477  0.847380                                           [feature:range_rel]
+34  2016-03-02   True  1.177782  0.817847                 [feature:range_rel, feature:volume_ratio_120]
+35  2016-03-09   True  0.742316  0.630631                                           [feature:range_rel]
+70  2016-11-15   True  0.642032  0.629933                                           [feature:range_rel]
+71  2016-11-22   True  0.677124  0.654867                                           [feature:range_rel]
+73  2016-12-07   True  0.779605  0.730867                                    [feature:volume_ratio_120]
+75  2016-12-21   True  0.740128  0.662400                                    [feature:volume_ratio_120]
+76  2016-12-29   True  1.759624  0.820733  [feature:ret_1, feature:range_rel, feature:volume_ratio_120]
+77  2017-01-06   True  1.759624  0.805267  [feature:ret_1, feature:range_rel, feature:volume_ratio_120]
+vol2x [(5, False), (10, False), (15, True), (20, True)]
+volume3x [(5, False), (10, False), (15, True), (20, True)]
+trend_down [(5, False), (10, False), (15, False), (20, True)]
