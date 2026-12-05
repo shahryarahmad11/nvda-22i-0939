@@ -22,3 +22,15 @@ mlflow.db
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Runtime data / secrets
+.env.*
+!.env.example
+/evidence/raw/
+/state/
+/models/
+*.sqlite
+*.db
+/data/*.csv
+!/data/.gitkeep
+kubeconfig*
