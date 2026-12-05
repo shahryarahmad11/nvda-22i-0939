@@ -131,7 +131,7 @@ Code layout: `src/nvda/` contains `data`, `features`, `train`, `registry`,
 - **Kubernetes (bonus):**
   - Manifests in `k8s/`: a Deployment with liveness (`/health`) and readiness
     (`/ready`) probes, a Service, a ConfigMap and a Secret.
-  - Run on a local minikube cluster.
+  - Run on a local Kubernetes cluster (kind; see Plan evolution).
   - Show scaling with `kubectl scale` or an HPA. Only one replica runs the
     agent (leader flag), so scaling never causes duplicate submissions.
 
@@ -144,7 +144,7 @@ Code layout: `src/nvda/` contains `data`, `features`, `train`, `registry`,
 5. FastAPI endpoints and Prometheus metrics.
 6. Compose stack: Prometheus rules, Alertmanager to Slack, Grafana dashboard.
 7. GitHub Actions: tests, image build, GHCR publish.
-8. Kubernetes (minikube): manifests, probes, scaling.
+8. Kubernetes (local cluster): manifests, probes, scaling.
 9. End-to-end verification against the mock (promote and reject paths), documentation, `submission.json`.
 
 If time runs short, the order of priority is:
@@ -159,8 +159,11 @@ The individualized exercise is handled whenever it is issued and written up in
 
 ## 8. Plan evolution
 
-- **Kubernetes moved into scope.** The bonus deployment targets minikube, the
-  cluster the brief names.
+- **Kubernetes moved into scope.** The bonus deployment first targeted
+  minikube. It was switched to **kind**, which runs the same Kubernetes API
+  and needs no download, because minikube's binary and base images (~0.8 GB)
+  could not be fetched over the available network in time. The manifests are
+  cluster-agnostic.
 - **Drift window and thresholds revised after a historical backtest.**
   - The current window is now the latest 20 visible sessions instead of 60
     post-cutoff sessions, so short replays are still evaluated.

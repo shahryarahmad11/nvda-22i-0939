@@ -160,7 +160,10 @@ Detection delay of the final version on injected shifts:
 - **CI:** tests and a training smoke run, then an image build and a container
   readiness smoke test. On `main` and `v*` tags the image is pushed to GHCR,
   tagged with the commit SHA and `latest`, using `GITHUB_TOKEN`.
-- **Kubernetes (minikube):**
+- **Kubernetes (kind, instead of minikube):** the network measured about
+  7 MB/min, which is too slow to fetch minikube's binary and base images in the
+  lab window. kind's node image was already present locally. Both run upstream
+  Kubernetes, and `k8s/nvda.yaml` is unchanged between them.
   - `nvda-agent` has one replica with the `Recreate` strategy, so only one
     process ever submits.
   - `nvda-api` has stateless serving replicas (`AGENT_ENABLED=false`) behind an

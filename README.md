@@ -15,7 +15,7 @@
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?logo=prometheus&logoColor=white)
 ![Grafana](https://img.shields.io/badge/Grafana-dashboard-F46800?logo=grafana&logoColor=white)
-![Kubernetes](https://img.shields.io/badge/Kubernetes-minikube-326CE5?logo=kubernetes&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-kind-326CE5?logo=kubernetes&logoColor=white)
 
 [Quick start](#-quick-start) · [Architecture](#-architecture) · [ML design](#-ml-design) · [Drift & retraining](#-drift-bias--automatic-retraining) · [API](#-api) · [Monitoring](#-monitoring--alerting) · [Testing](#-testing) · [Evidence](#-evidence-map) · [Limitations](#%EF%B8%8F-limitations)
 
@@ -367,7 +367,7 @@ make test      # 64 tests
 ├── mock_market/       contract mock with scenarios (dev only)
 ├── scripts/           prepare_data.py (DVC snapshots) · drift_backtest.py
 ├── monitoring/        prometheus/ · alertmanager/ · grafana/
-├── k8s/               minikube manifests (agent + scalable api + HPA)
+├── k8s/               kind cluster config + manifests (agent + scalable api + HPA)
 ├── .github/workflows/ CI: tests → image build → GHCR
 ├── compose.yaml · Dockerfile · Makefile · .env.example
 └── PLAN.md · DECISIONS.md · prompts.jsonl · evidence/

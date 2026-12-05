@@ -456,12 +456,23 @@ class Agent:
             self._stop.wait(30)
 
     def start(self) -> list[threading.Thread]:
+        def guarded(fn):
+            def run():
+                try:
+                    fn()
+                except Exception as e:   # never die silently: trace it and expose it
+                    self.status["state"] = "ERROR"
+                    self.record("ERROR", "AGENT_CRASHED", self.status.get("last_event_id"),
+                                {"error": f"{type(e).__name__}: {e}",
+                                 "trace": traceback.format_exc()[-1500:]}, central=False)
+                    log.exception("agent thread crashed")
+            return run
         threads = []
         if self.s.replay:
-            threads.append(threading.Thread(target=self.run_replay, name="agent", daemon=True))
-            threads.append(threading.Thread(target=self.run_evidence_uploader, name="evidence", daemon=True))
+            threads.append(threading.Thread(target=guarded(self.run_replay), name="agent", daemon=True))
+            threads.append(threading.Thread(target=guarded(self.run_evidence_uploader), name="evidence", daemon=True))
         else:
-            threads.append(threading.Thread(target=self.run_offline, name="agent", daemon=True))
+            threads.append(threading.Thread(target=guarded(self.run_offline), name="agent", daemon=True))
         for t in threads:
             t.start()
         return threads

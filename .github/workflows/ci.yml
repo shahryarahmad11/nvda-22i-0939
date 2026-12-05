@@ -73,8 +73,11 @@ jobs:
           docker build --target app -t nvda:ci --build-arg GIT_SHA=${{ github.sha }} .
           pip install dvc >/dev/null && dvc pull
           docker run -d --name nvda -p 8000:8000 -e ROLL_NO=22I-0939 -e DATA_MODE=offline \
+            -e DATASET_PATH=/data/nvda.csv -e EVIDENCE_PATH=/evidence \
             -e MLFLOW_TRACKING_URI=file:/tmp/mlruns -v "$PWD/data:/data:ro" nvda:ci
+          trap 'docker logs nvda | tail -40' EXIT
           for i in $(seq 1 60); do curl -fs localhost:8000/ready && break; sleep 3; done
           curl -fs localhost:8000/health && curl -fs localhost:8000/ready
+          curl -fs localhost:8000/prediction/latest
           curl -fs localhost:8000/metrics | grep -q nvda_predictions_total
-          docker logs nvda | tail -20
+          docker exec nvda make test

@@ -1,4 +1,4 @@
-# NVDA service on Kubernetes (minikube).
+# NVDA service on Kubernetes (local kind cluster; see k8s/kind-config.yaml).
 # - nvda-agent: exactly ONE replica runs the autonomous agent (Recreate strategy),
 #   so scaling can never create duplicate submissions.
 # - nvda-api: stateless serving replicas (AGENT_ENABLED=false) that read the
