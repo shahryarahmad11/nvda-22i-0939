@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Secrets / local config
+.env
+*.key
+*token*.txt
+
+# MLflow / DVC local artifacts
+mlruns/
+mlartifacts/
+mlflow.db
+/dvc-storage/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
