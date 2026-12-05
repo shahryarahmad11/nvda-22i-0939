@@ -147,6 +147,13 @@ Detection delay of the final version on injected shifts:
     `/v1/agent-events`, and receipts go to `agent_receipts.jsonl`. Evidence
     delivery never delays a prediction.
 - **Offline mode** never constructs an API client. This is tested.
+- **Edge cases from real operation:**
+  - **Model newer than the session's data.** For example, a model trained on full history meets an earlier replay window. The agent logs `MODEL_AHEAD_OF_DATA` and retrains on the visible bars only, so no future data leaks in.
+  - **Envelope still pending after the event closed.** The identical bytes are resent so the receipt can be recovered (`RECEIPT_RECOVERED_AFTER_CLOSE`). A 409 or 422 marks the submission `FAILED` and logs it as missed.
+  - **GET requests retry on 429/5xx**, honouring `Retry-After`.
+  - **Warm-up is scoped to the session ID.**
+  - **A crashed thread is never silent.** It sets `state=ERROR`, records `AGENT_CRASHED` with the trace, and `NvdaAgentDown` alerts.
+  - **Connection changes from the UI** are probed before the switch, and the in-flight event finishes first, so an event is never submitted twice.
 
 ## 7. Deployment
 

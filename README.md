@@ -267,6 +267,39 @@ How retraining is triggered:
 | `GET /prediction/latest` | The last attempted prediction envelope (`404` before the first) |
 | `GET /agent/status` | `roll_no, last_event_id, state, last_action, model_version, drift_detected, last_receipt_id` |
 | `GET /metrics` | Prometheus exposition |
+| `GET /` | Operator dashboard with the **Connect to market server** window |
+| `POST /connect` | Switch the running agent to replay against a market server (probed first) |
+| `GET /ui/recent` | Recent decisions and receipts for the dashboard |
+
+### 🔌 Connect from the browser
+
+Open `http://<host>:8000/`, click **Connect to market server**, and enter:
+- the market API base URL, without `/v1`;
+- the session ID;
+- the bearer token.
+
+What the app does with them:
+1. Before touching the running agent, it checks the server:
+   - the server is reachable;
+   - the token is accepted;
+   - the server's session ID matches the one entered.
+2. Only after those checks pass does it finish the in-flight event and restart the agent in replay mode, on the same state store. Accepted events are never re-decided.
+3. A wrong URL or token returns an error and leaves the current agent running.
+
+Only connection settings change; source code and thresholds stay frozen, as the brief requires. The token stays in memory: it is never echoed, logged or saved. To turn the window off on a deployment, set `UI_CONNECT_ENABLED=false`.
+
+<details>
+<summary><b>Reaching the app from another machine (WSL2 host)</b></summary>
+
+Compose publishes port 8000 on the WSL VM. To make it reachable on the LAN, run this in an admin PowerShell on Windows:
+
+```powershell
+netsh interface portproxy add v4tov4 listenport=8000 listenaddress=0.0.0.0 connectport=8000 connectaddress=$(wsl hostname -I).Trim().Split()[0]
+New-NetFirewallRule -DisplayName nvda-8000 -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow
+```
+
+Then open `http://<windows-lan-ip>:8000/`. The market URL you enter must be reachable from inside the container: a LAN IP or hostname works, `localhost` does not.
+</details>
 
 <details>
 <summary><b>📨 Example submission envelope</b></summary>
@@ -322,6 +355,9 @@ The envelope is **saved before it's sent**, and retries resend the identical byt
 - `NvdaSubmissionFailures`
 - `NvdaModelRetrainRejected`
 - `NvdaAppDown`
+- `NvdaAgentDown`
+
+Alerts are routed by severity (critical, warning or info) using the course Alertmanager pattern. Recording rules in `monitoring/prometheus/recording_rules.yml` pre-compute the prediction rate, the submission failure ratio and p95 latency.
 
 The webhook lives only in `.env` and is injected into Alertmanager's config inside the container at start.
 

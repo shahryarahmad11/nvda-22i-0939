@@ -80,4 +80,6 @@ jobs:
           curl -fs localhost:8000/health && curl -fs localhost:8000/ready
           curl -fs localhost:8000/prediction/latest
           curl -fs localhost:8000/metrics | grep -q nvda_predictions_total
+          # agent tests need the contract mock, a dev fixture kept out of the app image
+          docker cp mock_market nvda:/app/mock_market
           docker exec nvda make test
